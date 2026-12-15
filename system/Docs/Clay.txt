@@ -1,0 +1,147 @@
+CLAY LANGUAGE REFERENCE
+=======================
+
+Clay is C, simplified, with a few habits from HolyC. Source is compiled to
+x86-64 machine code in memory and run immediately. Top-level statements run
+in order, like a script, and functions can be defined anywhere at the top.
+
+TYPES
+-----
+  int        64-bit signed (also i64, long)       float   64-bit (also double)
+  i32 i16 i8 / u64 u32 u16 u8                     char, byte, bool = u8
+  void       for functions                         str = u8*
+  T*         pointer, T name[N] array, T name[N][M] 2D array
+  struct Name { int x, y; float speed; };   then just:  Name a, list[10];
+
+VARIABLES
+---------
+  int score = 0;               float pi = 3.14159;
+  int grid[10][20];            u8 name[32] = "Ada";
+  int primes[] = { 2, 3, 5, 7 };          // size from the list
+  const int SIZE = 16;         #define SPEED 3     // compile-time constants
+  enum { NORTH, EAST, SOUTH, WEST };       // 0, 1, 2, 3
+Locals start at zero. Globals live until the program ends.
+
+OPERATORS
+---------
+  + - * / %   == != < > <= >=   && || !   & | ^ ~ << >>
+  = += -= *= /= %= &= |= ^= <<= >>=   ++ --   ?:   (type)value   sizeof
+  p->field (or p.field: Clay follows the pointer for you)   &x   *p   a[i]
+Integer and float mix freely: 7 / 2 is 3, 7 / 2.0 is 3.5, (int)3.9 is 3.
+
+CONTROL
+-------
+  if (c) ... else ...     while (c) ...     do ... while (c);
+  for (int i = 0; i < 10; i++) ...         break; continue; return x;
+  switch (k) { case 'a': ...; break; case KEY_UP: ...; break; default: ... }
+
+FUNCTIONS
+---------
+  int Add(int a, int b) { return a + b; }
+  void Hello(u8 *who = "world") { Print("hello %s\n", who); }
+  Hello;            // HolyC style: no arguments, no parentheses
+  Hello("you");
+Pass structs by pointer:   void Move(Ball *b) { b->x += b->vx; }
+Declare first to call before the definition:   int Later(int x);
+
+PRINTING
+--------
+  Print("x=%d y=%.2f name=%s char=%c hex=%x\n", 1, 2.5, "a", 'z', 255);
+  "Hello %d\n", 42;            // a string statement prints itself
+  u8 buf[64]; StrPrint(buf, "%d points", score);   // format into a buffer
+  u8 *s = StrFmt("%d", 5);     // format into new memory
+
+MEMORY
+------
+  Ball *b = MAlloc(sizeof(Ball));    Free(b);
+Everything a program allocates is freed when it ends.
+
+GRAPHICS
+--------
+Drawing goes to your program's window; it opens at 320x240 on first use, or
+call Window("Title", w, h). Colors are 0-255: the 16 named ones below, a
+6x6x6 color cube at 16-231 and grays at 232-255. Rgb(r, g, b) finds the
+nearest one.
+  BLACK BLUE GREEN CYAN RED PURPLE ORANGE LTGRAY
+  DKGRAY LTBLUE LTGREEN LTCYAN LTRED PINK YELLOW WHITE   (also BROWN, GRAY)
+
+  Clear(c)  Pixel(x,y,c)  Line(x1,y1,x2,y2,c)  Rect(x,y,w,h,c)  Box(x,y,w,h,c)
+  Circle(x,y,r,c)  Disc(x,y,r,c)  Tri(x1,y1,x2,y2,x3,y3,c)  Fill(x,y,c)
+  Text(x,y,str,c,scale)  TextBg(x,y,str,c,bg)  TextW(str,scale)
+  Sprite(x,y,pixels,w,h,scale)   (u8 pixels, 0 = see-through)
+  Blit(x,y,pixels,w,h)           (all pixels, fast)
+  GetPixel(x,y)  Width()  Height()  Title(str)  Palette(i,r,g,b)
+  Frame()     show the picture, wait for the next 1/60 s
+
+INPUT
+-----
+  GetKey()     wait for a key       ScanKey()   next key or 0
+  KeyDown(k)   held right now?      keys are characters ('a', ' ') or
+  KEY_UP KEY_DOWN KEY_LEFT KEY_RIGHT KEY_ENTER KEY_ESC KEY_SPACE KEY_BKSP
+  KEY_TAB KEY_DEL KEY_HOME KEY_END KEY_PGUP KEY_PGDN KEY_F1..KEY_F12
+  KEY_SHIFT KEY_CTRL KEY_ALT
+  MouseX() MouseY()   MouseBtn() (1 left, 2 right, 4 middle)
+  MouseClick() / MouseClick(1)   clicks since last asked (left / right)
+  MouseWheel()
+  GetStr("prompt")  GetInt("prompt")  GetFloat("prompt")   read typed input
+
+PICTURES
+--------
+  PrintImg(cat.png);  PrintImg("cat.png", maxw, maxh)   a picture in the terminal
+  DrawImg("cat.png", x, y, w, h)   into your window (w, h optional)
+  ShowImg("cat.png")   the viewer      ImgW(name)  ImgH(name)   its size
+  u8 *p = ImgLoad("art.png", &w, &h)   the raw pixels, 4 bytes each (R G B A)
+  PaletteReset()   undo your Palette() changes (also done when a program ends)
+Any format: PNG, JPEG (also progressive), GIF (animated in the viewer), BMP,
+TGA, PSD, HDR, PIC, PNM (PPM PGM PBM, text and binary), QOI, ICO, CUR, PCX.
+WebP, TIFF, AVIF and HEIC become PNG data when the system is built. Names are
+looked up in the current folder, then in /Images; the extension may be left out.
+
+KEYBOARD
+--------
+  Keyboard("se")  picks a layout     Keyboard()  the current one, like "us"
+  us uk de fr es it pt se no dk ch dvorak colemak.   Alt+Shift swaps the
+  last two, AltGr (right Alt) types the third level, dead keys (accents)
+  wait for their letter. KeyDown() always sees the key's US position, so a
+  game's WASD stays in the same place on every layout.
+
+SOUND
+-----
+  Beep(freq, ms)    Sound(freq)    Silence()    IsPlaying()
+  Play("T120 O4 C D E F G2")   melodies in Music Macro Language: notes
+  A-G (# sharp, - flat) with a length (4 quarter, 8 eighth, dot = longer),
+  R rest, O octave, < > octave down / up, L default length, T tempo.
+
+MATH
+----
+  Sin Cos Tan Atan Atan2 Sqrt Pow Exp Log Floor Ceil FAbs FMod Lerp Dist
+  Round(f) -> int   Abs Min Max Clamp Sign (ints)   PI TAU E
+  Rand()  RandInt(lo, hi)  RandFloat()  Seed(n)
+
+STRINGS
+-------
+  StrLen StrCmp StrICmp StrCpy StrCat StrNew StrFind StrSub StrToInt
+  StrToFloat ToUpper ToLower IsDigit IsAlpha IsSpace MemSet MemCpy
+
+FILES
+-----
+  FileRead(path) -> text or NULL   FileWrite(path, data, bytes)
+  FileSize FileExists IsDir Del MkDir Copy Move Cd Pwd Dir Type
+  DirCount(path)  DirName(path, i)
+  Run("snake")   Edit("file")   Include("lib.cl")   Args()
+  #include "lib.cl"   compiles another file into this program
+
+ICONS
+-----
+A program can carry its own 16x16 icon for the game menu: 16 comment lines
+right after the first comments, each "//@ " and 16 characters.
+'.' is see-through, 0-9 and a-f are the colors 0-15
+(0 black 1 blue 2 green 3 cyan 4 red 5 purple 6 orange 7 ltgray
+ 8 dkgray 9 ltblue a ltgreen b ltcyan c ltred d pink e yellow f white).
+The first comment line ("// Name - what it is") becomes the description.
+
+SYSTEM
+------
+  Ticks() Sleep(ms) Yield() Exit() Ps() Kill(id) Mem() Date()
+  Year Month Day Hour Minute Second Uptime Reboot Shutdown DebugLog Version
+  Help; lists every built-in, Help("Line") explains one.

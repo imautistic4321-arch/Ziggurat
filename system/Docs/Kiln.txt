@@ -1,0 +1,2721 @@
+## Kiln.txt - the lessons of Kiln, the interactive Clay course (type learn).
+## Format: @unit Name starts a unit, @lesson Title a lesson. The text after it
+## explains; "- " lines are bullets, `backticks` mark code, @code ... @end is an
+## example. @task starts the task (@question for quizzes). Code blocks:
+## @start (starting code), @solution, @expect (exact output), @input (lines
+## typed into GetStr / GetInt). One-line checks: @need word (the code must use
+## it), @contains text (the output must have it), @pixel x y COLOR (draw
+## lessons). @mode run|draw|free|quiz, @xp n, @hint text, @choice ... @end
+## (a * marks the right answer), @why text. Lines starting with ## are notes.
+## "kiln test" in a terminal runs every solution through the checker.
+
+@unit Getting started
+
+@lesson Hello, Clay
+Welcome to Kiln! Here you learn Clay, the language Ziggurat is built around. Clay is C made simpler, with a few habits of its own. Your code is compiled to real x86-64 machine code and runs straight away.
+
+In Clay, a string on a line of its own prints itself:
+@code
+"Hello!\n";
+@end
+The `\n` at the end is a newline: it moves on to the next line. Every statement ends with a semicolon `;`.
+
+How Kiln works:
+- Read the lesson here on the left.
+- Write code in the editor on the right.
+- Press F5 (or RUN) and Kiln runs your code and checks it.
+- Stuck? F2 shows a hint and F3 the solution.
+@task
+Print exactly `Hello, Clay!` followed by a newline.
+@start
+// Write your code below
+
+@end
+@expect
+Hello, Clay!
+@end
+@hint Put the text in double quotes, add \n just before the closing quote, and end the line with a semicolon.
+@hint "Hello, Clay!\n";
+@solution
+// Write your code below
+"Hello, Clay!\n";
+@end
+
+@lesson Print
+A string that prints itself is handy, but `Print` can do more. It takes a format string, and values to fill in:
+@code
+Print("Hi there\n");
+Print("%d + %d = %d\n", 2, 3, 5);
+@end
+Each `%d` is replaced by the next whole number after the format. You'll meet more of these markers soon.
+
+Print only prints what you give it, so you need `\n` to end a line. That means two Prints can build one line:
+@code
+Print("one ");
+Print("line\n");
+@end
+@task
+Use Print to print these two lines:
+@code
+Ready
+3 2 1 Go
+@end
+Make the numbers in the second line with `%d` markers.
+@start
+
+@end
+@expect
+Ready
+3 2 1 Go
+@end
+@need Print
+@need %d
+@hint Print("Ready\n"); prints the first line.
+@hint Print("%d %d %d Go\n", 3, 2, 1);
+@solution
+Print("Ready\n");
+Print("%d %d %d Go\n", 3, 2, 1);
+@end
+
+@lesson Comments
+Comments are notes for people. Clay skips them.
+@code
+// runs to the end of the line
+/* this kind can
+   span many lines */
+"code runs\n"; // after code too
+@end
+Use comments to explain why your code does something, or to switch a line off while you test.
+@task
+The first line of the starting code is a note, not code, so the program won't compile. Turn it into a comment so the program runs and prints `Comments are skipped`.
+@start
+This line is a note, not code
+"Comments are skipped\n";
+@end
+@expect
+Comments are skipped
+@end
+@hint Put // at the very start of the first line.
+@solution
+// This line is a note, not code
+"Comments are skipped\n";
+@end
+
+@lesson Quiz: printing
+@mode quiz
+@question
+What does this line do?
+@code
+"Hi\n";
+@end
+@choice
+It stores the text Hi in a variable
+*It prints Hi and moves to a new line
+It is an error, because Print is missing
+It prints Hi\n with the backslash
+@end
+@why In Clay a string used as a statement prints itself, and \n is one character: a newline.
+
+@unit Variables and types
+
+@lesson Whole numbers
+A variable is a named box that holds a value. Make one with a type and a name, and give it a starting value:
+@code
+int apples = 7;
+int pears = 3;
+int fruit = apples + pears;
+Print("%d fruit\n", fruit);
+@end
+`int` holds whole numbers. In Clay an int is 64 bits, so it goes up to about 9 quintillion, and below zero just as far.
+
+Names may use letters, digits and `_`, but can't start with a digit. Case matters: `score` and `Score` are two different variables.
+@task
+Make a variable `lives` set to 3 and a variable `bonus` set to 2. Print `Lives: 5` using their sum.
+@start
+// make lives and bonus here
+
+@end
+@expect
+Lives: 5
+@end
+@need lives
+@need bonus
+@hint int lives = 3; makes the first one.
+@hint Print("Lives: %d\n", lives + bonus);
+@solution
+int lives = 3;
+int bonus = 2;
+Print("Lives: %d\n", lives + bonus);
+@end
+
+@lesson Changing values
+The `=` sign doesn't mean "equals" like in math. It means "store": the right side is worked out first, then stored in the variable on the left.
+@code
+int score = 10;
+score = score + 5;   // now 15
+score = score * 2;   // now 30
+Print("%d\n", score);
+@end
+You can also make a variable without a value: `int count;`. In Clay it starts at 0.
+@task
+`money` starts at 100. Spend 30, then earn 45, changing `money` each time. Then print `Money: 115`.
+@start
+int money = 100;
+
+@end
+@expect
+Money: 115
+@end
+@need money
+@hint money = money - 30; spends 30.
+@solution
+int money = 100;
+money = money - 30;
+money = money + 45;
+Print("Money: %d\n", money);
+@end
+
+@lesson Decimal numbers
+For numbers with a fraction, use `float`. In Clay a float is 64 bits (C calls this a double), so it's precise to about 15 digits.
+@code
+float price = 2.5;
+float total = price * 3;
+Print("%.2f\n", total);
+@end
+`%f` prints a float, and `%.2f` rounds it to 2 decimals. Clay knows `PI` (3.14159...) too.
+@task
+A circle has a radius of 3. Print its area (PI times r times r) with 2 decimals, like this: `Area: 28.27`
+@start
+float r = 3;
+
+@end
+@expect
+Area: 28.27
+@end
+@need PI
+@need %.2f
+@hint float area = PI * r * r;
+@hint Print("Area: %.2f\n", area);
+@solution
+float r = 3;
+float area = PI * r * r;
+Print("Area: %.2f\n", area);
+@end
+
+@lesson Characters
+A character is a small number: `'A'` is 65 in the ASCII table. Single quotes make a character, double quotes make a string. Clay's character type is `u8`, an unsigned 8-bit number (you can also write `char`).
+@code
+u8 c = 'A';
+Print("%c is %d\n", c, c);
+c = c + 2;
+Print("now %c\n", c);   // C
+@end
+`%c` prints a number as its character. Since characters are numbers, you can do math with them.
+@task
+Start with `u8 letter = 'a';` and print the three letters after it on one line: `bcd`
+@start
+u8 letter = 'a';
+
+@end
+@expect
+bcd
+@end
+@need letter
+@need %c
+@hint letter + 1 is 'b'.
+@hint Print("%c%c%c\n", letter + 1, letter + 2, letter + 3);
+@solution
+u8 letter = 'a';
+Print("%c%c%c\n", letter + 1,
+      letter + 2, letter + 3);
+@end
+
+@lesson Text
+A string is text in double quotes. In Clay, a `u8 *` points at a string (you can also write `str`), and `%s` prints one:
+@code
+u8 *name = "Ada";
+Print("Hi, %s!\n", name);
+@end
+When you want text you can change, use an array of characters:
+@code
+u8 city[32] = "Paris";
+city[0] = 'D';
+Print("%s\n", city);  // Daris
+@end
+More about arrays and strings later. For now: a `u8 *` points at text, and `u8 city[32]` holds up to 31 characters of its own.
+@task
+Make `u8 *hero = "Zig";` and `int level = 4;`, and print `Zig is level 4` using `%s` and `%d`.
+@start
+
+@end
+@expect
+Zig is level 4
+@end
+@need hero
+@need %s
+@hint Print("%s is level %d\n", hero, level);
+@solution
+u8 *hero = "Zig";
+int level = 4;
+Print("%s is level %d\n",
+      hero, level);
+@end
+
+@lesson Constants and enums
+Some values never change. Clay has three ways to give them names:
+@code
+const int SIZE = 16;
+#define SPEED 3
+enum { NORTH, EAST, SOUTH, WEST };
+@end
+- `const` makes a variable that can't be changed.
+- `#define` swaps the name for its text before compiling.
+- `enum` numbers a list of names from 0: NORTH is 0, EAST 1, SOUTH 2 and WEST 3.
+An enum can start somewhere else: in `enum { ONE = 1, TWO };` TWO is 2.
+@task
+Make an enum of the days `MON, TUE, WED, THU, FRI` that starts at 1, and `#define WEEK 7`. Then print `Wednesday is day 3 of 7` using WED and WEEK.
+@start
+
+@end
+@expect
+Wednesday is day 3 of 7
+@end
+@need enum
+@need #define
+@need WED
+@need WEEK
+@hint enum { MON = 1, TUE, WED, THU, FRI };
+@solution
+enum { MON = 1, TUE, WED, THU, FRI };
+#define WEEK 7
+Print("Wednesday is day %d of %d\n",
+      WED, WEEK);
+@end
+
+@lesson Quiz: types
+@mode quiz
+@question
+Which type should hold the price of a coffee, like 3.75?
+@choice
+int
+*float
+u8
+enum
+@end
+@why int and u8 hold whole numbers only, so 3.75 would lose its .75. A float keeps the fraction.
+
+@unit Operators
+
+@lesson Arithmetic
+Clay has `+ - * /`, and `%` for the remainder:
+@code
+Print("%d\n", 17 / 5);  // 3
+Print("%d\n", 17 % 5);  // 2
+@end
+Dividing two ints gives an int: the fraction is cut off, not rounded. `%` gives what's left over: 17 is three 5s with 2 left.
+
+`* / %` go before `+ -`, like in math. Brackets change the order: `(2 + 3) * 4` is 20.
+@task
+There are 47 cookies and 6 kids. Each kid gets the same whole number of cookies. Print how many each gets and how many are left over: `Each: 7 Left: 5`
+@start
+int cookies = 47;
+int kids = 6;
+
+@end
+@expect
+Each: 7 Left: 5
+@end
+@need cookies / kids
+@hint cookies / kids is what each kid gets.
+@hint cookies % kids is what is left.
+@solution
+int cookies = 47;
+int kids = 6;
+int each = cookies / kids;
+int left = cookies % kids;
+Print("Each: %d Left: %d\n",
+      each, left);
+@end
+
+@lesson Mixing ints and floats
+When either side is a float, the math is done in floats:
+@code
+Print("%d\n", 7 / 2);      // 3
+Print("%.1f\n", 7 / 2.0);  // 3.5
+@end
+A cast turns a value into another type: write the type in brackets before it. Casting a float to an int cuts off the fraction:
+@code
+float f = 3.99;
+int n = (int)f;            // 3
+float h = (float)7 / 2;    // 3.5
+@end
+@task
+Print the average of the three scores with 2 decimals: `Average: 8.33`
+@start
+int a = 7;
+int b = 8;
+int c = 10;
+
+@end
+@expect
+Average: 8.33
+@end
+@hint (a + b + c) / 3 is an int division. Divide by 3.0 instead.
+@solution
+int a = 7;
+int b = 8;
+int c = 10;
+float avg = (a + b + c) / 3.0;
+Print("Average: %.2f\n", avg);
+@end
+
+@lesson Shortcuts
+Changing a variable by some amount is so common that it has short forms:
+@code
+int x = 10;
+x += 5;   // x = x + 5
+x -= 3;   // x = x - 3
+x *= 2;   // x = x * 2
+x /= 4;   // x = x / 4
+x++;      // add one
+x--;      // take one away
+@end
+`x++` and `++x` both add one. The difference only shows inside a bigger expression: `x++` gives the old value, `++x` the new one.
+@task
+Start with `int hp = 50;`. Take 15 damage with `-=`, drink a potion that doubles hp with `*=`, then level up for one more hp with `++`. Print `HP: 71`.
+@start
+int hp = 50;
+
+@end
+@expect
+HP: 71
+@end
+@need -=
+@need *=
+@need ++
+@hint hp -= 15; takes the damage.
+@solution
+int hp = 50;
+hp -= 15;
+hp *= 2;
+hp++;
+Print("HP: %d\n", hp);
+@end
+
+@lesson True and false
+Comparisons give 1 for true and 0 for false: `==` equal, `!=` not equal, `<`, `>`, `<=` and `>=`. Careful: one `=` stores, two `==` compare.
+
+Combine conditions with `&&` (and), `||` (or), and turn one around with `!` (not):
+@code
+int age = 15;
+int teen = age >= 13 && age <= 19;
+Print("%d\n", teen);      // 1
+Print("%d\n", !teen);     // 0
+@end
+Clay also has the words `true` (1) and `false` (0).
+@task
+With `int x = 7;` print three lines: whether x is odd (use `%`), whether x is from 1 to 10, and whether x is NOT equal to 7. The output is:
+@code
+1
+1
+0
+@end
+@start
+int x = 7;
+
+@end
+@expect
+1
+1
+0
+@end
+@need &&
+@need !=
+@hint x % 2 == 1 is 1 for odd numbers.
+@hint x >= 1 && x <= 10
+@solution
+int x = 7;
+Print("%d\n", x % 2 == 1);
+Print("%d\n", x >= 1 && x <= 10);
+Print("%d\n", x != 7);
+@end
+
+@lesson Bits and hex
+Numbers are stored as bits. Bit operators work on every bit at once:
+- `&` and, `|` or, `^` xor, `~` flips every bit.
+- `<<` shifts left (times 2 for each step) and `>>` shifts right.
+`%x` prints a number in hexadecimal and `0x` writes one:
+@code
+int flags = 0;
+flags |= 1 << 2;    // bit 2 on
+Print("%d\n", flags);     // 4
+Print("%x\n", 255);       // ff
+Print("%d\n", 0x10);      // 16
+@end
+`flags & 4` is not 0 when bit 2 is on. Games and drivers use bits like this to pack many on/off switches into one number.
+@task
+Start with `int f = 0;`. Turn on bit 0 and bit 3 with `|=` and `<<`, then print f in decimal and hex on one line: `9 9`. Then turn on bit 4 too and print the same way: `25 19`.
+@start
+int f = 0;
+
+@end
+@expect
+9 9
+25 19
+@end
+@need |=
+@need <<
+@need %x
+@hint f |= 1 << 3; turns bit 3 on.
+@hint Print("%d %x\n", f, f);
+@solution
+int f = 0;
+f |= 1 << 0;
+f |= 1 << 3;
+Print("%d %x\n", f, f);
+f |= 1 << 4;
+Print("%d %x\n", f, f);
+@end
+
+@lesson Choosing with ? :
+`cond ? a : b` is a if cond is true, and b otherwise. It's an if that fits inside an expression:
+@code
+int a = 4;
+int b = 9;
+int big = a > b ? a : b;   // 9
+@end
+`sizeof` tells how many bytes a type or a variable takes:
+@code
+Print("%d\n", sizeof(int));  // 8
+Print("%d\n", sizeof(u8));   // 1
+@end
+@task
+With `int t = 31;` print `hot` if t is over 25 and `cold` if not, using `? :` and `%s` in one Print. Then print the size of a float in bytes, which is `8`.
+@start
+int t = 31;
+
+@end
+@expect
+hot
+8
+@end
+@need ?
+@need sizeof
+@hint u8 *w = t > 25 ? "hot" : "cold"; then print w with %s.
+@solution
+int t = 31;
+u8 *w = t > 25 ? "hot" : "cold";
+Print("%s\n", w);
+Print("%d\n", sizeof(float));
+@end
+
+@lesson Quiz: dividing
+@mode quiz
+@question
+What does this print?
+@code
+Print("%d\n", 7 / 2 * 2);
+@end
+@choice
+7
+*6
+8
+3
+@end
+@why 7 / 2 is 3, because dividing ints drops the fraction. Then 3 * 2 is 6. Operators of the same rank go left to right.
+
+@unit Decisions
+
+@lesson if and else
+`if` runs code only when a condition is true:
+@code
+int temp = 30;
+if (temp > 25) {
+    "It's hot\n";
+} else {
+    "It's fine\n";
+}
+@end
+The condition goes in brackets. When it's true (anything but 0) the first block runs, otherwise the `else` block. The `else` part is optional. With just one statement you may leave out the braces, but they keep things clear.
+@task
+With `int coins = 12;` print `You can buy the sword` if coins is at least 10, and `Keep saving` otherwise.
+@start
+int coins = 12;
+
+@end
+@expect
+You can buy the sword
+@end
+@need if
+@need else
+@hint if (coins >= 10) { ... } else { ... }
+@solution
+int coins = 12;
+if (coins >= 10) {
+    "You can buy the sword\n";
+} else {
+    "Keep saving\n";
+}
+@end
+
+@lesson else if
+Chain checks with `else if`. The first one that's true runs, and the rest are skipped:
+@code
+int n = -4;
+if (n > 0) "positive\n";
+else if (n < 0) "negative\n";
+else "zero\n";
+@end
+Order matters: put the most specific checks first.
+@task
+Turn a score into a grade: 90 and up is A, 80 and up B, 70 and up C, and anything lower F. With `int score = 83;` your program prints `Grade: B`.
+@start
+int score = 83;
+
+@end
+@expect
+Grade: B
+@end
+@need else if
+@hint Keep the grade in a u8 and set it with 'A', 'B'... in each branch.
+@hint if (score >= 90) g = 'A'; else if (score >= 80) g = 'B'; ...
+@solution
+int score = 83;
+u8 g;
+if (score >= 90) g = 'A';
+else if (score >= 80) g = 'B';
+else if (score >= 70) g = 'C';
+else g = 'F';
+Print("Grade: %c\n", g);
+@end
+
+@lesson switch
+`switch` picks a case by value. It's neater than a long else-if chain when you compare one value with fixed numbers or characters:
+@code
+int day = 2;
+switch (day) {
+case 1: "Monday\n"; break;
+case 2: "Tuesday\n"; break;
+default: "Some day\n";
+}
+@end
+`break` leaves the switch. Without it the code runs on into the next case: that's called falling through. `default` catches every other value.
+@task
+With `u8 key = 'd';` use a switch to print the direction: 'w' up, 's' down, 'a' left, 'd' right, and `?` for anything else. Your program prints `right`.
+@start
+u8 key = 'd';
+
+@end
+@expect
+right
+@end
+@need switch
+@need case
+@need break
+@hint case 'w': "up\n"; break;
+@solution
+u8 key = 'd';
+switch (key) {
+case 'w': "up\n"; break;
+case 's': "down\n"; break;
+case 'a': "left\n"; break;
+case 'd': "right\n"; break;
+default: "?\n";
+}
+@end
+
+@lesson Quiz: falling through
+@mode quiz
+@question
+What does this print?
+@code
+int k = 1;
+switch (k) {
+case 1: "one ";
+case 2: "two ";
+    break;
+case 3: "three ";
+}
+@end
+@choice
+one
+*one two
+one two three
+nothing
+@end
+@why There is no break after case 1, so the code falls through into case 2, then stops at its break.
+
+@unit Loops
+
+@lesson while
+`while` repeats its block as long as its condition is true:
+@code
+int i = 1;
+while (i <= 3) {
+    Print("%d\n", i);
+    i++;
+}
+@end
+This prints 1, 2 and 3. Forget the `i++` and the loop never ends. On Ziggurat that won't freeze the computer, and Kiln stops a program after a few seconds, but it's still a bug.
+@task
+Count down from 5 to 1 with a while loop, one number per line, then print `Liftoff!`.
+@start
+
+@end
+@expect
+5
+4
+3
+2
+1
+Liftoff!
+@end
+@need while
+@hint int n = 5; then while (n >= 1) { ... n--; }
+@solution
+int n = 5;
+while (n >= 1) {
+    Print("%d\n", n);
+    n--;
+}
+"Liftoff!\n";
+@end
+
+@lesson for
+A `for` loop puts the start, the condition and the step on one line:
+@code
+for (int i = 0; i < 5; i++) {
+    Print("%d ", i);
+}
+"\n";
+@end
+This prints `0 1 2 3 4`. First `int i = 0` runs once, then `i < 5` is checked before each round, and `i++` runs after each round. Counting from 0 and stopping before the end is the usual style in Clay.
+@task
+Add up all the numbers from 1 to 100 with a for loop and print `Sum: 5050`.
+@start
+int sum = 0;
+
+@end
+@expect
+Sum: 5050
+@end
+@need for
+@hint for (int i = 1; i <= 100; i++) sum += i;
+@solution
+int sum = 0;
+for (int i = 1; i <= 100; i++) {
+    sum += i;
+}
+Print("Sum: %d\n", sum);
+@end
+
+@lesson do while
+`do ... while` checks its condition at the end, so the block always runs at least once:
+@code
+int n = 10;
+do {
+    Print("%d\n", n);
+    n++;
+} while (n < 5);
+@end
+This prints 10 once, even though 10 < 5 is false from the start.
+@task
+With `int x = 1;` use a do-while loop that prints x and a space, then doubles x, as long as x is at most 1000. End with a newline. The output is `1 2 4 8 16 32 64 128 256 512`.
+@start
+int x = 1;
+
+@end
+@expect
+1 2 4 8 16 32 64 128 256 512
+@end
+@need do
+@need while
+@hint do { Print("%d ", x); x *= 2; } while (x <= 1000);
+@solution
+int x = 1;
+do {
+    Print("%d ", x);
+    x *= 2;
+} while (x <= 1000);
+"\n";
+@end
+
+@lesson break and continue
+`break` jumps out of a loop right away. `continue` skips the rest of this round and goes on with the next one:
+@code
+for (int i = 1; i <= 10; i++) {
+    if (i % 2 == 0) continue;
+    if (i > 7) break;
+    Print("%d ", i);
+}
+@end
+This prints `1 3 5 7`.
+@task
+Find the first number above 50 that divides by 7: count up from 51 and `break` out of the loop when you find it. Print `Found 56`.
+@start
+int n = 51;
+
+@end
+@expect
+Found 56
+@end
+@need break
+@hint while (1) { if (n % 7 == 0) break; n++; }
+@solution
+int n = 51;
+while (1) {
+    if (n % 7 == 0) break;
+    n++;
+}
+Print("Found %d\n", n);
+@end
+
+@lesson Loops in loops
+A loop inside a loop runs all the way through for every round of the outer one:
+@code
+for (int y = 1; y <= 3; y++) {
+    for (int x = 1; x <= 3; x++)
+        Print("%d ", x * y);
+    "\n";
+}
+@end
+This prints a little times table:
+@code
+1 2 3
+2 4 6
+3 6 9
+@end
+@task
+Print this triangle of stars with two for loops, one inside the other:
+@code
+*
+**
+***
+****
+*****
+@end
+@start
+
+@end
+@expect
+*
+**
+***
+****
+*****
+@end
+@need for
+@hint The outer loop counts the rows from 1 to 5. The inner one prints that many stars.
+@solution
+for (int r = 1; r <= 5; r++) {
+    for (int i = 0; i < r; i++) {
+        "*";
+    }
+    "\n";
+}
+@end
+
+@lesson Quiz: counting rounds
+@mode quiz
+@question
+How many times does the body of this loop run?
+@code
+for (int i = 0; i < 10; i += 2) {
+    Beep;
+}
+@end
+@choice
+10
+*5
+6
+4
+@end
+@why i is 0, 2, 4, 6 and 8 in the rounds. When it reaches 10, i < 10 is false and the loop ends.
+
+@unit Functions
+
+@lesson Your own functions
+A function is a named piece of code you can run again and again:
+@code
+void Banner() {
+    "==========\n";
+}
+Banner();
+"  Ziggurat\n";
+Banner();
+@end
+`void` means it gives nothing back. Its code runs each time you call it. Clay's own functions start with a capital letter, and it's good style to name yours the same way.
+@task
+Write a function `Line()` that prints `----` and a newline. Call it, print `Menu`, then call it again.
+@start
+
+@end
+@expect
+----
+Menu
+----
+@end
+@need void Line
+@hint void Line() { "----\n"; }
+@solution
+void Line() {
+    "----\n";
+}
+Line();
+"Menu\n";
+Line();
+@end
+
+@lesson Parameters and return
+Functions can take inputs, called parameters, and give back a result with `return`:
+@code
+int Square(int n) {
+    return n * n;
+}
+Print("%d\n", Square(6));  // 36
+@end
+The type before the function's name is the type it returns. `return` ends the function right away.
+@task
+Write `int Cube(int n)`, which returns n times n times n, and `int Max3(int a, int b, int c)`, which returns the biggest of three numbers. Print `Cube(4)` and `Max3(7, 12, 9)` on two lines: `64` and `12`.
+@start
+
+@end
+@expect
+64
+12
+@end
+@need Cube
+@need Max3
+@need return
+@hint In Max3, start with int m = a; and replace m when b or c is bigger.
+@solution
+int Cube(int n) {
+    return n * n * n;
+}
+int Max3(int a, int b, int c) {
+    int m = a;
+    if (b > m) m = b;
+    if (c > m) m = c;
+    return m;
+}
+Print("%d\n", Cube(4));
+Print("%d\n", Max3(7, 12, 9));
+@end
+
+@lesson Calls without brackets
+Like HolyC, Clay lets you call a function that takes no arguments without brackets:
+@code
+void Hello() { "hello\n"; }
+Hello;     // same as Hello();
+@end
+That's why you can type `Dir;`, `Mem;` or `Help;` in a terminal and they run.
+@task
+Write `void Boom()` that prints `boom`, and call it three times without brackets.
+@start
+
+@end
+@expect
+boom
+boom
+boom
+@end
+@need Boom;
+@hint Boom; on a line calls it.
+@solution
+void Boom() {
+    "boom\n";
+}
+Boom;
+Boom;
+Boom;
+@end
+
+@lesson Default arguments
+A parameter can have a default value, which is used when a call leaves it out:
+@code
+void Greet(u8 *who = "world") {
+    Print("Hello, %s!\n", who);
+}
+Greet();        // Hello, world!
+Greet("Ada");   // Hello, Ada!
+@end
+Parameters with defaults go at the end of the list.
+@task
+Write `void Stars(int n = 3)` that prints n stars and a newline. Call `Stars();` and then `Stars(5);`.
+@start
+
+@end
+@expect
+***
+*****
+@end
+@need Stars();
+@hint for (int i = 0; i < n; i++) "*";
+@solution
+void Stars(int n = 3) {
+    for (int i = 0; i < n; i++) "*";
+    "\n";
+}
+Stars();
+Stars(5);
+@end
+
+@lesson Recursion
+A function may call itself. Each call works on a smaller problem, until it reaches one simple enough to answer directly:
+@code
+int Fact(int n) {
+    if (n <= 1) return 1;
+    return n * Fact(n - 1);
+}
+Print("%d\n", Fact(5));  // 120
+@end
+The `if (n <= 1)` part is the base case. Without it, the calls would never stop.
+@task
+The Fibonacci numbers start with 0 and 1, and each next one is the sum of the two before: 0 1 1 2 3 5 8 13... Write a recursive `int Fib(int n)` where Fib(0) is 0 and Fib(1) is 1, and print `Fib(10) = 55`.
+@start
+
+@end
+@expect
+Fib(10) = 55
+@end
+@need Fib
+@hint if (n < 2) return n; is the base case.
+@hint return Fib(n - 1) + Fib(n - 2);
+@solution
+int Fib(int n) {
+    if (n < 2) return n;
+    return Fib(n - 1) + Fib(n - 2);
+}
+Print("Fib(10) = %d\n", Fib(10));
+@end
+
+@lesson Declare first, define later
+Clay reads your program from top to bottom. To call a function that's written further down, declare it first: write its first line with a semicolon instead of a body.
+@code
+int Twice(int x);   // declaration
+
+Print("%d\n", Twice(21));
+
+int Twice(int x) {  // definition
+    return x * 2;
+}
+@end
+@task
+The program calls `Half` before it's written, so it won't compile. Add a declaration at the top so it prints `Half of 50 is 25`.
+@start
+Print("Half of 50 is %d\n",
+      Half(50));
+
+int Half(int x) {
+    return x / 2;
+}
+@end
+@expect
+Half of 50 is 25
+@end
+@hint Copy the first line of Half to the top and end it with ;
+@solution
+int Half(int x);
+
+Print("Half of 50 is %d\n",
+      Half(50));
+
+int Half(int x) {
+    return x / 2;
+}
+@end
+
+@lesson Global and local
+A variable made inside a function or a block is local: it only exists there and starts fresh on every call. A variable made at the top level of your program is global: every function can see it, and it keeps its value.
+@code
+int calls = 0;      // global
+void Ping() {
+    int n = 5;  // new each call
+    calls++;
+}
+Ping; Ping;
+Print("%d\n", calls);  // 2
+@end
+@task
+Make a global `int total = 0;` and a function `void Add(int n)` that adds n to it. Call Add(5), Add(10) and Add(20), then print `Total: 35`.
+@start
+
+@end
+@expect
+Total: 35
+@end
+@need void Add
+@need total
+@hint void Add(int n) { total += n; }
+@solution
+int total = 0;
+void Add(int n) {
+    total += n;
+}
+Add(5);
+Add(10);
+Add(20);
+Print("Total: %d\n", total);
+@end
+
+@lesson Quiz: return
+@mode quiz
+@question
+What does Pick(3) return?
+@code
+int Pick(int n) {
+    if (n > 2) return 10;
+    return 20;
+}
+@end
+@choice
+20
+*10
+30
+Nothing: it prints 10
+@end
+@why 3 > 2 is true, so return 10 runs, and that ends the function. The return 20 line is never reached.
+
+@unit Arrays
+
+@lesson Arrays
+An array holds many values of one type, side by side. Pick one with its index in square brackets. Indexes start at 0:
+@code
+int nums[5];
+nums[0] = 10;
+nums[4] = 50;
+Print("%d\n", nums[0] + nums[4]);
+@end
+`int nums[5]` has nums[0] to nums[4]. There is no nums[5]: going past the end reads or overwrites other memory, so be careful. Loops and arrays go together:
+@code
+for (int i = 0; i < 5; i++)
+    nums[i] = i * i;
+@end
+@task
+Make `int sq[6];`, fill it with the squares 0, 1, 4, 9, 16 and 25 using a loop, then print them on one line with another loop: `0 1 4 9 16 25`
+@start
+int sq[6];
+
+@end
+@expect
+0 1 4 9 16 25
+@end
+@need sq[i]
+@need for
+@hint sq[i] = i * i; inside the first loop.
+@solution
+int sq[6];
+for (int i = 0; i < 6; i++) {
+    sq[i] = i * i;
+}
+for (int i = 0; i < 6; i++) {
+    Print("%d ", sq[i]);
+}
+"\n";
+@end
+
+@lesson Filling arrays
+Fill an array when you make it with a list in braces. Leave the size out and Clay counts for you:
+@code
+int p[] = { 2, 3, 5, 7, 11 };
+int n = sizeof(p) / sizeof(p[0]);
+Print("%d primes\n", n);   // 5
+@end
+`sizeof` of an array is all of its bytes, so dividing by the size of one element gives the count.
+@task
+Add up the scores with a loop, using sizeof to count them, and print `Total: 75`.
+@start
+int s[] = { 12, 7, 30, 5, 21 };
+
+@end
+@expect
+Total: 75
+@end
+@need sizeof
+@need for
+@hint int n = sizeof(s) / sizeof(s[0]);
+@solution
+int s[] = { 12, 7, 30, 5, 21 };
+int n = sizeof(s) / sizeof(s[0]);
+int total = 0;
+for (int i = 0; i < n; i++)
+    total += s[i];
+Print("Total: %d\n", total);
+@end
+
+@lesson Searching
+To find the biggest value, keep the best one so far, and compare it with each element in turn:
+@code
+int a[] = { 4, 9, 2 };
+int best = a[0];
+for (int i = 1; i < 3; i++)
+    if (a[i] > best) best = a[i];
+@end
+@task
+Find the lowest value in `t` and its index, and print `Lowest 8 at index 5`.
+@start
+int t[] = { 14, 22, 9, 31, 17, 8 };
+
+@end
+@expect
+Lowest 8 at index 5
+@end
+@need for
+@hint Keep two variables: the lowest value so far and where it was.
+@solution
+int t[] = { 14, 22, 9, 31, 17, 8 };
+int lo = t[0];
+int at = 0;
+for (int i = 1; i < 6; i++) {
+    if (t[i] < lo) {
+        lo = t[i];
+        at = i;
+    }
+}
+Print("Lowest %d at index %d\n",
+      lo, at);
+@end
+
+@lesson Grids
+An array can have two sizes, rows and columns: great for grids and game boards.
+@code
+int grid[3][4];
+grid[1][2] = 7;  // row 1, col 2
+@end
+Loop over the rows, and inside that over the columns:
+@code
+for (int r = 0; r < 3; r++) {
+    for (int c = 0; c < 4; c++)
+        Print("%d", grid[r][c]);
+    "\n";
+}
+@end
+@task
+Make `int g[3][3];`, set every cell to row * 3 + column + 1 with two loops, and print the grid, each number followed by a space:
+@code
+1 2 3
+4 5 6
+7 8 9
+@end
+@start
+int g[3][3];
+
+@end
+@expect
+1 2 3
+4 5 6
+7 8 9
+@end
+@need g[r][c]
+@hint Use r for the row and c for the column: g[r][c] = r * 3 + c + 1;
+@solution
+int g[3][3];
+for (int r = 0; r < 3; r++)
+    for (int c = 0; c < 3; c++)
+        g[r][c] = r * 3 + c + 1;
+for (int r = 0; r < 3; r++) {
+    for (int c = 0; c < 3; c++)
+        Print("%d ", g[r][c]);
+    "\n";
+}
+@end
+
+@lesson Quiz: indexes
+@mode quiz
+@question
+What is the index of the last element of `int a[10];`?
+@choice
+10
+*9
+11
+0
+@end
+@why Indexes start at 0, so the ten elements are a[0] to a[9].
+
+@unit Strings
+
+@lesson Strings are arrays
+A string is an array of `u8` characters with a 0 at the end that marks where it stops. "Hi" is three bytes: 'H', 'i' and 0. That's why `u8 name[32]` holds at most 31 letters.
+@code
+u8 *s = "Clay";
+Print("%d\n", StrLen(s));   // 4
+Print("%c\n", s[0]);        // C
+for (int i = 0; s[i]; i++)
+    Print("%c.", s[i]);
+@end
+The loop runs until s[i] is the 0 at the end, which counts as false.
+@task
+Count how many times the letter `a` is in `text`, and print `a: 6`.
+@start
+u8 *text = "banana bread and jam";
+
+@end
+@expect
+a: 6
+@end
+@need text[i]
+@hint for (int i = 0; text[i]; i++) goes through every letter.
+@solution
+u8 *text = "banana bread and jam";
+int n = 0;
+for (int i = 0; text[i]; i++) {
+    if (text[i] == 'a') n++;
+}
+Print("a: %d\n", n);
+@end
+
+@lesson Joining strings
+You can't join strings with `+`. Copy text into an array with room for it, then add more:
+@code
+u8 buf[64];
+StrCpy(buf, "Zig");     // Zig
+StrCat(buf, "gurat"); // Ziggurat
+Print("%s\n", buf);
+@end
+Make sure the array is big enough for all the text plus the 0 at the end.
+@task
+Build `I like red, green and blue` in `u8 out[64]` from a, b and c, using StrCpy once and then StrCat for every other piece, and print it.
+@start
+u8 *a = "red";
+u8 *b = "green";
+u8 *c = "blue";
+
+@end
+@expect
+I like red, green and blue
+@end
+@need StrCpy
+@need StrCat
+@hint StrCpy(out, "I like "); then StrCat(out, a); ...
+@solution
+u8 *a = "red";
+u8 *b = "green";
+u8 *c = "blue";
+u8 out[64];
+StrCpy(out, "I like ");
+StrCat(out, a);
+StrCat(out, ", ");
+StrCat(out, b);
+StrCat(out, " and ");
+StrCat(out, c);
+Print("%s\n", out);
+@end
+
+@lesson Formatting into strings
+To format text into a string instead of onto the screen:
+@code
+u8 buf[64];
+StrPrint(buf, "Lv %d", 3);
+u8 *s = StrFmt("%d points", 75);
+Print("%s, %s\n", buf, s);
+@end
+`StrPrint` writes into your array (up to 255 characters). `StrFmt` makes a new string in memory and returns it.
+@task
+Use StrPrint to make `Player 2` in a buffer and StrFmt to make `Score: 1500`, then print both with ` | ` between them: `Player 2 | Score: 1500`
+@start
+
+@end
+@expect
+Player 2 | Score: 1500
+@end
+@need StrPrint
+@need StrFmt
+@hint u8 name[32]; StrPrint(name, "Player %d", 2);
+@solution
+u8 name[32];
+StrPrint(name, "Player %d", 2);
+u8 *sc = StrFmt("Score: %d", 1500);
+Print("%s | %s\n", name, sc);
+@end
+
+@lesson Comparing strings
+`==` on two strings compares where they are in memory, not their text. Use `StrCmp(a, b)`: it returns 0 when the texts are the same. `StrICmp` does the same but ignores upper and lower case.
+@code
+u8 *pw = "clay";
+if (StrCmp(pw, "clay") == 0)
+    "match\n";
+@end
+StrCmp also tells the order: below 0 if a comes first in the alphabet, above 0 if it comes after.
+@task
+Compare `guess` with the word `kiln` twice, once with StrCmp and once with StrICmp, and print what each one says:
+@code
+StrCmp: different
+StrICmp: same
+@end
+@start
+u8 *guess = "Kiln";
+
+@end
+@expect
+StrCmp: different
+StrICmp: same
+@end
+@need StrCmp
+@need StrICmp
+@hint if (StrCmp(guess, "kiln") == 0) ... else ...
+@solution
+u8 *guess = "Kiln";
+if (StrCmp(guess, "kiln") == 0)
+    "StrCmp: same\n";
+else
+    "StrCmp: different\n";
+if (StrICmp(guess, "kiln") == 0)
+    "StrICmp: same\n";
+else
+    "StrICmp: different\n";
+@end
+
+@lesson Finding and cutting
+`StrFind(s, part)` gives the position where part starts in s, or -1. `StrSub(s, start, count)` returns a new string cut out of s:
+@code
+u8 *s = "red,green";
+int at = StrFind(s, ",");   // 3
+u8 *a = StrSub(s, 0, at);   // red
+u8 *b = StrSub(s, at + 1); // green
+@end
+Leave the count out to take everything up to the end.
+@task
+Print the name before the @ and the domain after it:
+@code
+name: ada
+domain: clay.dev
+@end
+@start
+u8 *email = "ada@clay.dev";
+
+@end
+@expect
+name: ada
+domain: clay.dev
+@end
+@need StrFind
+@need StrSub
+@hint int at = StrFind(email, "@");
+@solution
+u8 *email = "ada@clay.dev";
+int at = StrFind(email, "@");
+u8 *name = StrSub(email, 0, at);
+u8 *dom = StrSub(email, at + 1);
+Print("name: %s\n", name);
+Print("domain: %s\n", dom);
+@end
+
+@lesson Changing letters
+Characters are numbers, so you can test and change them. Clay has `ToUpper`, `ToLower`, `IsDigit`, `IsAlpha` and `IsSpace` for single characters, and `StrToInt` turns text into a number:
+@code
+u8 w[16] = "clay";
+w[0] = ToUpper(w[0]);       // Clay
+int n = StrToInt("42") + 1; // 43
+@end
+@task
+Shout! Turn every letter of `msg` into a capital with a loop and ToUpper, then print it: `KILN IS HOT`
+@start
+u8 msg[32] = "kiln is hot";
+
+@end
+@expect
+KILN IS HOT
+@end
+@need ToUpper
+@hint for (int i = 0; msg[i]; i++) msg[i] = ToUpper(msg[i]);
+@solution
+u8 msg[32] = "kiln is hot";
+for (int i = 0; msg[i]; i++)
+    msg[i] = ToUpper(msg[i]);
+Print("%s\n", msg);
+@end
+
+@lesson Quiz: StrCmp
+@mode quiz
+@question
+What does `StrCmp("cat", "cat")` give back?
+@choice
+1, for true
+*0
+-1
+3, the length
+@end
+@why StrCmp gives 0 when both strings hold the same text, so you check it with == 0.
+
+@unit Pointers and memory
+
+@lesson Addresses
+Every variable lives somewhere in memory, and `&x` gives its address. A pointer is a variable that holds an address: its type is the type it points at, plus `*`. Writing `*` before a pointer reaches the value it points at:
+@code
+int x = 5;
+int *p = &x;
+*p = 9;            // changes x
+Print("%d\n", x);  // 9
+@end
+@task
+Make a pointer `g` that points at `gold`. Without writing `gold =` again, use the pointer to add 25 to gold, then print `Gold: 35`.
+@start
+int gold = 10;
+
+@end
+@expect
+Gold: 35
+@end
+@need &gold
+@need *g
+@hint int *g = &gold;
+@hint *g += 25;
+@solution
+int gold = 10;
+int *g = &gold;
+*g += 25;
+Print("Gold: %d\n", gold);
+@end
+
+@lesson Pointers as parameters
+A function gets copies of its arguments, so changing a parameter changes only the copy. Give it a pointer instead, and the function can change your variable:
+@code
+void Reset(int *v) {
+    *v = 0;
+}
+int score = 99;
+Reset(&score);    // score is 0
+@end
+@task
+Write `void Swap(int *a, int *b)` that swaps two ints. Call `Swap(&x, &y)` and print `x=8 y=3`.
+@start
+int x = 3;
+int y = 8;
+
+@end
+@expect
+x=8 y=3
+@end
+@need Swap(&x, &y)
+@hint Keep *a in a temporary variable before you overwrite it.
+@solution
+void Swap(int *a, int *b) {
+    int t = *a;
+    *a = *b;
+    *b = t;
+}
+int x = 3;
+int y = 8;
+Swap(&x, &y);
+Print("x=%d y=%d\n", x, y);
+@end
+
+@lesson Pointers and arrays
+An array's name works as a pointer to its first element. Adding to a pointer moves it by whole elements, so `p + 1` points at the next int:
+@code
+int a[] = { 10, 20, 30 };
+int *p = a;
+Print("%d\n", *(p + 1)); // 20
+Print("%d\n", p[2]);     // 30
+p++;                    // now a[1]
+@end
+`p[i]` and `*(p + i)` mean the same thing.
+@task
+Sum `v` by walking a pointer over it: start with `int *p = v;`, and in a loop that runs 4 times add `*p` and then move on with `p++`. Print `Sum: 30`.
+@start
+int v[] = { 3, 6, 9, 12 };
+
+@end
+@expect
+Sum: 30
+@end
+@need *p
+@need p++
+@hint sum += *p; p++;
+@solution
+int v[] = { 3, 6, 9, 12 };
+int *p = v;
+int sum = 0;
+for (int i = 0; i < 4; i++) {
+    sum += *p;
+    p++;
+}
+Print("Sum: %d\n", sum);
+@end
+
+@lesson MAlloc and Free
+An array has a fixed size. When you only know the size while the program runs, ask for memory with `MAlloc(bytes)`. It returns a pointer to that many zeroed bytes. Give it back with `Free` when you're done (Clay also frees everything when your program ends).
+@code
+int n = 100;
+int *big = MAlloc(n * sizeof(int));
+big[99] = 7;
+Free(big);
+@end
+@task
+Get room for n ints with MAlloc, fill them with the first n multiples of 3 (3, 6, ... 30), print the last one as `Last: 30`, then Free the memory.
+@start
+int n = 10;
+
+@end
+@expect
+Last: 30
+@end
+@need MAlloc
+@need Free
+@hint int *m = MAlloc(n * sizeof(int));
+@solution
+int n = 10;
+int *m = MAlloc(n * sizeof(int));
+for (int i = 0; i < n; i++)
+    m[i] = (i + 1) * 3;
+Print("Last: %d\n", m[n - 1]);
+Free(m);
+@end
+
+@lesson NULL
+A pointer that points at nothing is `NULL`, which is 0. Functions give back NULL to say "nothing here", like `FileRead` for a file that doesn't exist. Check before you use a pointer like that:
+@code
+u8 *text = FileRead("nope.txt");
+if (!text) "no such file\n";
+@end
+Reading through a NULL pointer crashes your program. On Ziggurat only your program stops, with a message saying why.
+@task
+Write `int *Find(int *a, int n, int want)` that returns a pointer to the first element equal to want, or NULL. Look for 8 and for 4, and print `found 8` and `no 4`.
+@start
+int d[] = { 5, 8, 13 };
+
+@end
+@expect
+found 8
+no 4
+@end
+@need NULL
+@need Find
+@hint return &a[i]; gives a pointer to element i.
+@solution
+int *Find(int *a, int n, int want) {
+    for (int i = 0; i < n; i++) {
+        if (a[i] == want)
+            return &a[i];
+    }
+    return NULL;
+}
+int d[] = { 5, 8, 13 };
+int *f = Find(d, 3, 8);
+if (f) Print("found %d\n", *f);
+if (!Find(d, 3, 4)) "no 4\n";
+@end
+
+@lesson Quiz: pointers
+@mode quiz
+@question
+After these lines, what is x?
+@code
+int x = 1;
+int *p = &x;
+*p = 5;
+@end
+@choice
+1
+*5
+The address of x
+0
+@end
+@why p holds the address of x, so *p = 5 stores 5 into x itself.
+
+@unit Structs
+
+@lesson Structs
+A struct groups values that belong together into a new type of your own:
+@code
+struct Point {
+    int x, y;
+};
+Point a;
+a.x = 3;
+a.y = 4;
+Print("%d,%d\n", a.x, a.y);
+@end
+In Clay you use the struct's name directly, `Point a;`, with no need to write `struct` again. Reach the fields with a dot.
+@task
+Make a struct `Pet` with a `u8 *name`, an `int age` and a `float weight`. Fill one in and print `Rex is 3 and weighs 12.5 kg`.
+@start
+
+@end
+@expect
+Rex is 3 and weighs 12.5 kg
+@end
+@need struct Pet
+@need .weight
+@hint Pet p; p.name = "Rex"; ...
+@hint Print weight with %.1f
+@solution
+struct Pet {
+    u8 *name;
+    int age;
+    float weight;
+};
+Pet p;
+p.name = "Rex";
+p.age = 3;
+p.weight = 12.5;
+Print("%s is %d", p.name, p.age);
+Print(" and weighs %.1f kg\n",
+      p.weight);
+@end
+
+@lesson Lists of structs
+Structs go in arrays like any other type:
+@code
+struct Player {
+    u8 *name;
+    int score;
+};
+Player team[3];
+team[0].name = "Ada";
+team[0].score = 40;
+@end
+@task
+Make an array of 3 players: Ada with 40, Bo with 75 and Cy with 62. Find the best one with a loop and print `Best: Bo with 75`.
+@start
+struct Player {
+    u8 *name;
+    int score;
+};
+
+@end
+@expect
+Best: Bo with 75
+@end
+@need Player
+@need for
+@hint Keep the index of the best player so far, starting with 0.
+@solution
+struct Player {
+    u8 *name;
+    int score;
+};
+Player t[3];
+t[0].name = "Ada"; t[0].score = 40;
+t[1].name = "Bo";  t[1].score = 75;
+t[2].name = "Cy";  t[2].score = 62;
+int b = 0;
+for (int i = 1; i < 3; i++) {
+    int s = t[i].score;
+    if (s > t[b].score) b = i;
+}
+Print("Best: %s with %d\n",
+      t[b].name, t[b].score);
+@end
+
+@lesson Pointers to structs
+Pass structs to functions by pointer. Reach a field through a pointer with `->` (Clay also lets you write a dot there: it follows the pointer for you).
+@code
+struct Ball { int x, vx; };
+void Step(Ball *b) {
+    b->x += b->vx;
+}
+Ball ball;
+ball.vx = 3;
+Step(&ball);    // ball.x is 3
+@end
+@task
+Make `struct Room { int w, h; };`, then write `int Area(Room *r)` and `void Grow(Room *r, int by)`, which adds by to both sides. Make a 3 by 4 room, print its area, grow it by 2, and print the area again: `12` and `30`.
+@start
+struct Room { int w, h; };
+
+@end
+@expect
+12
+30
+@end
+@need ->
+@need Area
+@need Grow
+@hint int Area(Room *r) { return r->w * r->h; }
+@solution
+struct Room { int w, h; };
+int Area(Room *r) {
+    return r->w * r->h;
+}
+void Grow(Room *r, int by) {
+    r->w += by;
+    r->h += by;
+}
+Room k;
+k.w = 3;
+k.h = 4;
+Print("%d\n", Area(&k));
+Grow(&k, 2);
+Print("%d\n", Area(&k));
+@end
+
+@lesson Linked lists
+MAlloc can make structs too. A struct can point at another one of its kind, which lets you chain them into a linked list, a list that can grow one piece at a time:
+@code
+struct Node {
+    int val;
+    Node *next;
+};
+Node *n = MAlloc(sizeof(Node));
+n->val = 1;
+n->next = NULL;
+@end
+@task
+Build a linked list holding 1, 2 and 3 (each node from MAlloc), then walk it with a loop and print `1 -> 2 -> 3 -> end`.
+@start
+struct Node {
+    int val;
+    Node *next;
+};
+
+@end
+@expect
+1 -> 2 -> 3 -> end
+@end
+@need MAlloc
+@need ->next
+@hint Adding nodes at the front is easiest: make 3 first, then 2, then 1.
+@hint for (Node *p = head; p; p = p->next) visits every node.
+@solution
+struct Node {
+    int val;
+    Node *next;
+};
+Node *head = NULL;
+for (int v = 3; v >= 1; v--) {
+    Node *n = MAlloc(sizeof(Node));
+    n->val = v;
+    n->next = head;
+    head = n;
+}
+for (Node *p = head; p; p = p->next)
+    Print("%d -> ", p->val);
+"end\n";
+@end
+
+@lesson Quiz: the arrow
+@mode quiz
+@question
+`Ball *b` points at a struct. Which line sets its field x to 5?
+@choice
+*b->x = 5;
+&b.x = 5;
+b[x] = 5;
+Ball.x = 5;
+@end
+@why -> reaches a field through a pointer. In Clay b.x = 5 works too, because Clay follows the pointer for you.
+
+@unit Math and random
+
+@lesson Math functions
+Clay has the usual math built in. For floats: `Sqrt`, `Pow`, `Sin`, `Cos`, `Tan`, `Atan2`, `Exp`, `Log`, `FAbs`, `Lerp` and `Dist`. For ints: `Abs`, `Min`, `Max`, `Clamp` and `Sign`.
+@code
+float r = Sqrt(2.0);   // 1.414
+float k = Pow(2, 10);    // 1024
+int c = Clamp(15, 0, 10);  // 10
+@end
+Type `Help("Sqrt");` in a terminal to read about any of them.
+@task
+A ladder stands 3 m from a wall and reaches 4 m up it. Print its length with Sqrt: `Ladder: 5.00 m`. Then print the bigger of -7 and 2 using Max, and the distance of -7 from 0 using Abs, like this: `2 7`
+@start
+float a = 3;
+float b = 4;
+
+@end
+@expect
+Ladder: 5.00 m
+2 7
+@end
+@need Sqrt
+@need Max
+@need Abs
+@hint The length is Sqrt(a * a + b * b).
+@solution
+float a = 3;
+float b = 4;
+float len = Sqrt(a * a + b * b);
+Print("Ladder: %.2f m\n", len);
+Print("%d %d\n", Max(-7, 2),
+      Abs(-7));
+@end
+
+@lesson Rounding
+There are four ways to turn a float into a whole number:
+- `(int)x` cuts the fraction off: (int)2.7 is 2, and (int)-2.7 is -2.
+- `Floor(x)` goes down: Floor(-2.7) is -3.
+- `Ceil(x)` goes up: Ceil(2.1) is 3.
+- `Round(x)` goes to the nearest one and gives an int: Round(2.5) is 3.
+Floor and Ceil still give a float, so cast them with `(int)` to get an int. `FMod(x, y)` is the remainder for floats.
+@task
+A bus holds 40 people and 130 are coming. Print how many buses you need (Ceil) and how many of them are full (Floor): `Buses: 4 Full: 3`
+@start
+float people = 130;
+float size = 40;
+
+@end
+@expect
+Buses: 4 Full: 3
+@end
+@need Ceil
+@need Floor
+@hint int buses = (int)Ceil(people / size);
+@solution
+float people = 130;
+float size = 40;
+int buses = (int)Ceil(people / size);
+int full = (int)Floor(people / size);
+Print("Buses: %d Full: %d\n",
+      buses, full);
+@end
+
+@lesson Angles and circles
+`Sin` and `Cos` take angles in radians: a full turn is `TAU` (2 times PI) and half a turn is `PI`. They're how you place things around a circle:
+@code
+float a = PI / 2;   // quarter turn
+float x = Cos(a);   // 0
+float y = Sin(a);   // 1
+@end
+The point at angle a on a circle of radius r around (cx, cy) is at cx + r * Cos(a), cy + r * Sin(a). That's how clocks, orbits and spinning things are drawn.
+@task
+Print the x and y of the points at angle 0 and at angle PI on a circle of radius 10 around (50, 50), rounded with Round: `60 50` and then `40 50`.
+@start
+float r = 10;
+
+@end
+@expect
+60 50
+40 50
+@end
+@need Cos
+@need Sin
+@need Round
+@hint for (int i = 0; i < 2; i++) { float a = i * PI; ... }
+@solution
+float r = 10;
+for (int i = 0; i < 2; i++) {
+    float a = i * PI;
+    int x = Round(50 + r * Cos(a));
+    int y = Round(50 + r * Sin(a));
+    Print("%d %d\n", x, y);
+}
+@end
+
+@lesson Random numbers
+`RandInt(lo, hi)` gives a random whole number from lo to hi, both included. `RandFloat()` gives a float from 0 to 1, and `Rand()` a big random number. `Seed(n)` restarts the sequence, so the same seed gives the same numbers again, which is handy for testing.
+@code
+int die = RandInt(1, 6);
+if (RandFloat() < 0.25)
+    "lucky!\n";   // 1 time in 4
+@end
+@task
+Roll a die with RandInt(1, 6) 1000 times. Count the rolls outside 1 to 6 (there should be none) and the sixes. Print `outside: 0`, then `sixes: yes` if there was at least one six.
+@start
+
+@end
+@expect
+outside: 0
+sixes: yes
+@end
+@need RandInt
+@need for
+@hint if (d < 1 || d > 6) out++;
+@solution
+int out = 0;
+int six = 0;
+for (int i = 0; i < 1000; i++) {
+    int d = RandInt(1, 6);
+    if (d < 1 || d > 6) out++;
+    if (d == 6) six++;
+}
+Print("outside: %d\n", out);
+Print("sixes: %s\n",
+      six ? "yes" : "no");
+@end
+
+@unit Graphics
+
+@lesson Your first window
+@mode draw
+Drawing opens a window for your program. `Window(title, w, h)` opens it at the size you choose; if you just start drawing, it's 320 by 240. `Clear(color)` fills it with a color.
+@code
+Window("Art", 320, 240);
+Clear(BLUE);
+@end
+x goes right from the left edge, and y goes down from the top. The named colors are BLACK, BLUE, GREEN, CYAN, RED, PURPLE, ORANGE, LTGRAY, DKGRAY, LTBLUE, LTGREEN, LTCYAN, LTRED, PINK, YELLOW and WHITE, and there are 240 more (see the next lessons).
+
+When a drawing program ends, its window stays up: press Esc in it to close it.
+@task
+Open a window called `Sky`, 320 by 200, and fill it with LTBLUE. Kiln checks a pixel in the middle.
+@start
+
+@end
+@pixel 160 100 LTBLUE
+@need Window
+@hint Window("Sky", 320, 200);
+@solution
+Window("Sky", 320, 200);
+Clear(LTBLUE);
+@end
+
+@lesson Shapes
+@mode draw
+Every shape takes one call:
+@code
+Rect(10, 10, 50, 30, RED); // fill
+Box(70, 10, 50, 30, RED);  // edge
+Line(0, 60, 319, 60, WHITE);
+Circle(40, 120, 25, YELLOW);
+Disc(120, 120, 25, GREEN);
+Tri(200, 140, 240, 80,
+    280, 140, PINK);
+@end
+Rect and Box take the top left corner, then the width and height. Circle and Disc take the center and the radius. Later shapes are drawn over earlier ones.
+@task
+Draw a snowman on a BLUE background: a WHITE Disc of radius 40 at (160, 170), another of radius 25 at (160, 105), and an ORANGE Rect for the nose at (160, 100), 12 wide and 4 high.
+@start
+Clear(BLUE);
+
+@end
+@pixel 160 190 WHITE
+@pixel 160 120 WHITE
+@pixel 165 101 ORANGE
+@pixel 10 10 BLUE
+@need Disc
+@hint Disc(160, 170, 40, WHITE); is the body.
+@solution
+Clear(BLUE);
+Disc(160, 170, 40, WHITE);
+Disc(160, 105, 25, WHITE);
+Rect(160, 100, 12, 4, ORANGE);
+@end
+
+@lesson More colors
+@mode draw
+Colors are numbers from 0 to 255. 0 to 15 are the named ones. 16 to 231 are a color cube with 6 levels each of red, green and blue, and 232 to 255 are grays, from dark to light. `Rgb(r, g, b)` with values from 0 to 255 picks the nearest color:
+@code
+int sand = Rgb(230, 200, 140);
+Clear(sand);
+for (int i = 0; i < 24; i++)
+    Rect(i*10, 0, 10, 20, 232 + i);
+@end
+@task
+Fill the window with `Rgb(255, 140, 0)`, a deep orange. Then draw a band of grays along the top: 24 rectangles, each 10 wide and 30 high, in the colors 232 to 255.
+@start
+
+@end
+@pixel 160 120 rgb:255,140,0
+@pixel 5 10 232
+@pixel 235 10 255
+@need Rgb
+@need for
+@hint Rectangle i starts at x = i * 10.
+@solution
+Clear(Rgb(255, 140, 0));
+for (int i = 0; i < 24; i++)
+    Rect(i * 10, 0, 10, 30, 232 + i);
+@end
+
+@lesson Text on screen
+@mode draw
+`Text(x, y, text, color, scale)` draws text in your window. Each letter is 8 by 8 pixels, times the scale. `TextW(text, scale)` tells how wide the text will be, so you can center it:
+@code
+u8 *t = "GAME OVER";
+int w = TextW(t, 2);
+Text(160 - w / 2, 100, t, RED, 2);
+@end
+To show numbers, format them into a string first with StrPrint or StrFmt.
+@task
+On a BLACK window, draw `Score: 120` in YELLOW at scale 2, centered across the 320 wide window at y 100. Make the text with StrFmt or StrPrint.
+@start
+int score = 120;
+Clear(BLACK);
+
+@end
+@pixel 4 4 BLACK
+@need Text
+@need TextW
+@need score
+@hint u8 *s = StrFmt("Score: %d", score);
+@hint Text(160 - w / 2, 100, s, YELLOW, 2);
+@solution
+int score = 120;
+Clear(BLACK);
+u8 *s = StrFmt("Score: %d", score);
+int w = TextW(s, 2);
+Text(160 - w / 2, 100, s, YELLOW, 2);
+@end
+
+@lesson Patterns
+@mode draw
+Loops and shapes together make patterns fast:
+@code
+for (int i = 0; i < 8; i++)
+    Circle(160, 120, 10 + i * 12,
+           i + 8);
+@end
+`%` is useful for patterns that alternate: `i % 2` is 0, 1, 0, 1...
+@task
+Make a checkerboard in a 240 by 240 window: 8 by 8 squares of 30 pixels each, starting at (0, 0). A square is BLACK where row + column is even and WHITE where it's odd.
+@start
+Window("Board", 240, 240);
+Clear(WHITE);
+
+@end
+@pixel 15 15 BLACK
+@pixel 45 15 WHITE
+@pixel 45 45 BLACK
+@pixel 225 195 WHITE
+@need for
+@hint With one loop for i from 0 to 63, the column is i % 8 and the row is i / 8.
+@solution
+Window("Board", 240, 240);
+Clear(WHITE);
+for (int i = 0; i < 64; i++) {
+    int x = i % 8 * 30;
+    int y = i / 8 * 30;
+    if ((i % 8 + i / 8) % 2 == 0)
+        Rect(x, y, 30, 30, BLACK);
+}
+@end
+
+@lesson Animation
+@mode free
+To animate: draw a picture, show it, move things a little, and repeat. `Frame()` shows what you drew and waits for the next 1/60 of a second:
+@code
+int x = 0;
+while (1) {
+    Clear(BLACK);
+    Disc(x, 120, 10, YELLOW);
+    Frame();
+    x += 2;
+    if (x > 330) x = -10;
+}
+@end
+Draw everything again in each frame, starting with Clear. Kiln checks that your animation runs: close its window, or press F5 again, when you've watched it.
+@task
+Make a ball bounce: a RED Disc of radius 12 at y 120 that moves 3 pixels each frame, and turns around (`vx = -vx`) when it reaches either side of the 320 wide window. Draw on a WHITE background and call Frame() every round.
+@start
+int x = 20;
+int vx = 3;
+
+@end
+@pixel 5 5 WHITE
+@need Frame
+@need -vx
+@hint while (1) { Clear(WHITE); Disc(x, 120, 12, RED); Frame(); x += vx; ... }
+@hint if (x < 12 || x > 308) vx = -vx;
+@solution
+int x = 20;
+int vx = 3;
+while (1) {
+    Clear(WHITE);
+    Disc(x, 120, 12, RED);
+    Frame();
+    x += vx;
+    if (x < 12 || x > 308) vx = -vx;
+}
+@end
+
+@lesson Keyboard
+@mode free
+Games read the keys every frame. `KeyDown(key)` says whether a key is held down right now: perfect for moving. `ScanKey()` gives the next key that was pressed, or 0 if none: right for single presses like Esc.
+@code
+int x = 160;
+while (1) {
+    if (KeyDown(KEY_LEFT)) x--;
+    if (KeyDown(KEY_RIGHT)) x++;
+    int k = ScanKey();
+    if (k == KEY_ESC) Exit();
+    Clear(BLACK);
+    Rect(x, 200, 30, 8, CYAN);
+    Frame();
+}
+@end
+Letters work too: `KeyDown('w')`. `Exit()` ends your program.
+@task
+Make a GREEN 16 by 16 square that the four arrow keys move 2 pixels per frame, on a BLACK background. Esc quits with Exit(). Run it, click its window, and steer!
+@start
+int x = 150;
+int y = 110;
+
+@end
+@pixel 4 4 BLACK
+@need KeyDown
+@need KEY_UP
+@need KEY_DOWN
+@need Exit
+@hint if (KeyDown(KEY_UP)) y -= 2;
+@solution
+int x = 150;
+int y = 110;
+while (1) {
+    if (KeyDown(KEY_LEFT)) x -= 2;
+    if (KeyDown(KEY_RIGHT)) x += 2;
+    if (KeyDown(KEY_UP)) y -= 2;
+    if (KeyDown(KEY_DOWN)) y += 2;
+    int k = ScanKey();
+    if (k == KEY_ESC) Exit();
+    Clear(BLACK);
+    Rect(x, y, 16, 16, GREEN);
+    Frame();
+}
+@end
+
+@lesson Mouse
+@mode free
+`MouseX()` and `MouseY()` give the pointer's position inside your window. `MouseBtn()` says which buttons are held (1 left, 2 right, 4 middle), and `MouseClick()` counts the clicks since you last asked.
+@code
+Clear(WHITE);
+while (1) {
+    int x = MouseX();
+    int y = MouseY();
+    if (MouseBtn() & 1)
+        Disc(x, y, 3, BLUE);
+    Frame();
+}
+@end
+If you don't clear every frame, what you drew stays. That's a paint program in a few lines.
+@task
+Make a paint program on a WHITE background: the left button paints RED dots of radius 4, the right button paints WHITE dots of radius 10 as an eraser, and the C key clears everything.
+@start
+Clear(WHITE);
+
+@end
+@pixel 4 4 WHITE
+@need MouseX
+@need MouseBtn
+@need ScanKey
+@hint int b = MouseBtn(); then b & 1 is the left button and b & 2 the right one.
+@solution
+Clear(WHITE);
+while (1) {
+    int x = MouseX();
+    int y = MouseY();
+    int b = MouseBtn();
+    if (b & 1) Disc(x, y, 4, RED);
+    if (b & 2) Disc(x, y, 10, WHITE);
+    int k = ScanKey();
+    if (k == 'c') Clear(WHITE);
+    Frame();
+}
+@end
+
+@lesson Quiz: Frame
+@mode quiz
+@question
+What does Frame() do?
+@choice
+It clears the window
+*It shows what you drew and waits for the next 1/60 s
+It opens a new window
+It ends the program
+@end
+@why Frame() puts your picture on the screen and paces your loop to 60 frames a second. Clear() is the one that wipes the window.
+
+@unit Sound, files, input
+
+@lesson Beeps and music
+`Beep(freq, ms)` plays a tone: freq is the pitch in hertz (440 is the note A) and ms how long it lasts. `Play` plays a whole melody while your program goes on:
+@code
+Beep(880, 100);
+Play("T140 O4 C D E F G2");
+@end
+In a melody: the notes are A to G (# for sharp), a number after a note is its length (4 a quarter, 8 an eighth, 2 a half), R is a rest, O sets the octave, < and > go an octave down or up, and T sets the tempo. `IsPlaying()` says whether a melody is still going, and `Silence()` stops all sound.
+@task
+Play the melody `T160 O4 C D E F G`, wait until it's finished with a loop on IsPlaying() (call Sleep(50) inside it), then print `done`.
+@start
+
+@end
+@expect
+done
+@end
+@need Play
+@need IsPlaying
+@hint while (IsPlaying()) Sleep(50);
+@solution
+Play("T160 O4 C D E F G");
+while (IsPlaying()) Sleep(50);
+"done\n";
+@end
+
+@lesson Files
+`FileWrite(path, text)` saves text to a file, making it or replacing it. `FileRead(path)` gives the file back as a string, or NULL if it isn't there. In Kiln your files go into /Home/Kiln.
+@code
+FileWrite("hi.txt", "hello\n");
+u8 *s = FileRead("hi.txt");
+if (s) Print("%s", s);
+@end
+`FileExists`, `FileSize`, `Del` and `Dir` help too, and in a terminal `edit hi.txt` opens a file in the editor.
+@task
+Save the three lines in `list` to `shop.txt` with one FileWrite. Read the file back with FileRead and print it, then print its size: `size: 18`.
+@start
+u8 *list = "apples\nbread\nmilk\n";
+
+@end
+@expect
+apples
+bread
+milk
+size: 18
+@end
+@need FileWrite
+@need FileRead
+@need FileSize
+@hint FileWrite("shop.txt", list);
+@hint int n = FileSize("shop.txt");
+@solution
+u8 *list = "apples\nbread\nmilk\n";
+FileWrite("shop.txt", list);
+u8 *s = FileRead("shop.txt");
+Print("%s", s);
+int n = FileSize("shop.txt");
+Print("size: %d\n", n);
+@end
+
+@lesson Asking for text
+`GetStr(prompt)` prints the prompt, waits for a line of typing and Enter, and gives the line back as a string. In Kiln the lesson types the answers for you, so the whole conversation shows up in the output.
+@code
+u8 *name = GetStr("Name? ");
+Print("Hi %s\n", name);
+@end
+@task
+Ask `Name? ` and then `Color? `, and print `Ada likes green.` from the answers. Kiln types Ada and green.
+@start
+
+@end
+@input
+Ada
+green
+@end
+@expect
+Name? Ada
+Color? green
+Ada likes green.
+@end
+@need GetStr
+@hint u8 *n = GetStr("Name? ");
+@solution
+u8 *n = GetStr("Name? ");
+u8 *c = GetStr("Color? ");
+Print("%s likes %s.\n", n, c);
+@end
+
+@lesson Asking for numbers
+`GetInt(prompt)` reads a whole number and `GetFloat(prompt)` a decimal one:
+@code
+int age = GetInt("Age? ");
+Print("Next year: %d\n", age + 1);
+@end
+@task
+Read two numbers with the prompts `First: ` and `Second: `, then print their sum and product: `Sum: 12 Product: 35`. Kiln types 5 and 7.
+@start
+
+@end
+@input
+5
+7
+@end
+@expect
+First: 5
+Second: 7
+Sum: 12 Product: 35
+@end
+@need GetInt
+@hint int a = GetInt("First: ");
+@solution
+int a = GetInt("First: ");
+int b = GetInt("Second: ");
+Print("Sum: %d ", a + b);
+Print("Product: %d\n", a * b);
+@end
+
+@lesson Pictures
+`PrintImg` shows a picture in the terminal, the way `Print` shows text. The quotes around the name are optional, and the name is looked up in your folder and then in /Images, where Ziggurat keeps its pictures:
+@code
+PrintImg(dog_grin.jpg);
+PrintImg("cat_blur.jpg", 200);
+@end
+The number is the widest it may be, in pixels. PNG, JPEG, GIF, BMP, TGA, PSD, HDR, QOI, ICO, PCX and PNM pictures all work.
+
+In a program with a window, `DrawImg(name, x, y)` draws a picture into it (add a width and height to resize it), and `ImgW(name)` and `ImgH(name)` give its size. `ShowImg(name)` opens it in the picture viewer.
+@task
+Show `dog_grin.jpg` with PrintImg, then print its width with ImgW: `Width: 894`. In Kiln a picture prints as a line in brackets, since the checker reads text.
+@start
+
+@end
+@expect
+[picture dog_grin.jpg 894x1716 JPEG]
+Width: 894
+@end
+@need PrintImg
+@need ImgW
+@hint PrintImg(dog_grin.jpg);
+@hint Print("Width: %d\n", ImgW("dog_grin.jpg"));
+@solution
+PrintImg(dog_grin.jpg);
+int w = ImgW("dog_grin.jpg");
+Print("Width: %d\n", w);
+@end
+
+@lesson Programs and #include
+@mode quiz
+A Clay program is a `.cl` file. Run one from a terminal with `run name`, or from code with `Run("snake")`. Keep useful functions in a file of their own and bring them in with `#include "lib.cl"`: that file is compiled into your program as if you had typed it there. `Args()` gives the words typed after the program's name.
+@question
+You wrote useful functions in /Home/tools.cl. How do you use them in another program?
+@choice
+*Put #include "/Home/tools.cl" at the top
+Call Run("tools") at the top
+Copy tools.cl into /Docs
+Call Args("tools")
+@end
+@why #include compiles the other file right into your program, so you can call its functions. Run starts it as a separate program instead.
+
+@lesson Your game in the menu
+@mode quiz
+Any program can show up in the GAMES menu with its own icon. Save it in /Games (or /Apps, /Demos), and make its first line a comment like `// Name - what it does`. Then add 16 lines that start with `//@` and hold 16 characters each: `.` is see-through, and 0-9 and a-f are the 16 colors.
+@code
+// Blob - a tiny game
+//@ ......4444......
+//@ ....44444444....
+//@ (14 more lines)
+@end
+@question
+In an icon line, which character leaves a pixel see-through?
+@choice
+0
+f
+*.
+#
+@end
+@why '.' is see-through. 0 is black and f is white.
+
+@unit Projects
+
+@lesson FizzBuzz
+@xp 20
+A classic test of loops and decisions. For each number, print Fizz if it divides by 3, Buzz if it divides by 5, FizzBuzz if it divides by both, and otherwise the number itself.
+
+Think about the order of your checks: a number that divides by both 3 and 5 also divides by 3!
+@task
+Print FizzBuzz for 1 to 15, one per line.
+@start
+
+@end
+@expect
+1
+2
+Fizz
+4
+Buzz
+Fizz
+7
+8
+Fizz
+Buzz
+11
+Fizz
+13
+14
+FizzBuzz
+@end
+@need for
+@hint Check i % 15 == 0 first.
+@solution
+for (int i = 1; i <= 15; i++) {
+    if (i % 15 == 0) "FizzBuzz\n";
+    else if (i % 3 == 0) "Fizz\n";
+    else if (i % 5 == 0) "Buzz\n";
+    else Print("%d\n", i);
+}
+@end
+
+@lesson Prime numbers
+@xp 20
+A prime can only be divided evenly by 1 and by itself: 2, 3, 5, 7, 11... To test n, try every divisor d from 2 while d * d <= n. If none of them divides n, it's prime.
+@task
+Write `int IsPrime(int n)` and use it to print every prime below 50 on one line: `2 3 5 7 11 13 17 19 23 29 31 37 41 43 47`
+@start
+
+@end
+@expect
+2 3 5 7 11 13 17 19 23 29 31 37 41 43 47
+@end
+@need IsPrime
+@hint if (n < 2) return 0; because 0 and 1 aren't primes.
+@hint for (int d = 2; d * d <= n; d++) if (n % d == 0) return 0;
+@solution
+int IsPrime(int n) {
+    if (n < 2) return 0;
+    for (int d = 2; d * d <= n; d++)
+        if (n % d == 0) return 0;
+    return 1;
+}
+for (int i = 2; i < 50; i++)
+    if (IsPrime(i)) Print("%d ", i);
+"\n";
+@end
+
+@lesson Reverse a string
+@xp 20
+Swap the characters at both ends, then move inwards, until the two positions meet:
+@code
+int i = 0;
+int j = StrLen(s) - 1;
+while (i < j) {
+    // swap s[i] and s[j]
+    i++;
+    j--;
+}
+@end
+@task
+Write `void Reverse(u8 *s)` that reverses a string in place. Reverse `w` and print it: `desserts`
+@start
+u8 w[32] = "stressed";
+
+@end
+@expect
+desserts
+@end
+@need Reverse
+@hint u8 t = s[i]; s[i] = s[j]; s[j] = t;
+@solution
+void Reverse(u8 *s) {
+    int i = 0;
+    int j = StrLen(s) - 1;
+    while (i < j) {
+        u8 t = s[i];
+        s[i] = s[j];
+        s[j] = t;
+        i++;
+        j--;
+    }
+}
+u8 w[32] = "stressed";
+Reverse(w);
+Print("%s\n", w);
+@end
+
+@lesson Sorting
+@xp 20
+Bubble sort goes through an array comparing neighbors, and swaps every pair that's in the wrong order. After one pass the biggest value has bubbled to the end. Repeat for the rest:
+@code
+for (int p = 1; p < n; p++)
+    for (int i = 0; i + p < n; i++)
+        if (v[i] > v[i + 1]) {
+            // swap them
+        }
+@end
+@task
+Sort `v` from small to big with bubble sort and print it: `3 7 19 25 42 88`
+@start
+int v[] = { 42, 7, 19, 3, 88, 25 };
+int n = 6;
+
+@end
+@expect
+3 7 19 25 42 88
+@end
+@need for
+@hint int t = v[i]; v[i] = v[i + 1]; v[i + 1] = t;
+@solution
+int v[] = { 42, 7, 19, 3, 88, 25 };
+int n = 6;
+for (int p = 1; p < n; p++) {
+    for (int i = 0; i + p < n; i++) {
+        if (v[i] > v[i + 1]) {
+            int t = v[i];
+            v[i] = v[i + 1];
+            v[i + 1] = t;
+        }
+    }
+}
+for (int i = 0; i < n; i++)
+    Print("%d ", v[i]);
+"\n";
+@end
+
+@lesson Guess the number
+@xp 20
+Time for a game. The computer picks a secret number and you guess. After each guess it says higher or lower. In a real game the secret is `RandInt(1, 100)`. Here it's fixed so Kiln can check it, and Kiln types the guesses 50, 25, 37 and 42.
+@task
+Loop: read a guess with `GetInt("Guess: ")`, print `Too high` or `Too low`, and when it's right print `Got it in 4 tries!` (count the tries) and stop.
+@start
+int secret = 42;
+
+@end
+@input
+50
+25
+37
+42
+@end
+@expect
+Guess: 50
+Too high
+Guess: 25
+Too low
+Guess: 37
+Too low
+Guess: 42
+Got it in 4 tries!
+@end
+@need GetInt
+@need break
+@hint while (1) { int g = GetInt("Guess: "); ... }
+@solution
+int secret = 42;
+int tries = 0;
+while (1) {
+    int g = GetInt("Guess: ");
+    tries++;
+    if (g > secret) "Too high\n";
+    else if (g < secret) "Too low\n";
+    else {
+        Print("Got it in %d", tries);
+        " tries!\n";
+        break;
+    }
+}
+@end
+
+@lesson Catch the stars
+@mode free
+@xp 30
+Put it all together: a real little game. A star falls from the top, you steer a basket with the arrow keys, and every star you catch is a point.
+
+The plan for each frame:
+- Read the keys and move the basket. Clamp keeps it on screen.
+- Move the star down. When it reaches the basket's height and is above it, score. When it falls off the bottom, start a new one at a random x.
+- Clear, draw the star, the basket and the score with Text, then Frame().
+@task
+Write the game in a 320 by 240 window with a BLACK background: a YELLOW star (a Disc), an LTBLUE basket 40 wide at y 225, the score in the top left, and Esc to quit. Play it!
+@start
+int bx = 140;
+int sx = RandInt(10, 310);
+int sy = 0;
+int score = 0;
+
+@end
+@pixel 319 120 BLACK
+@need KeyDown
+@need Text
+@need RandInt
+@need Frame
+@hint StrPrint(buf, "Score %d", score); makes the score text.
+@hint int ok = sx > bx && sx < bx + 40; is true when the star is over the basket.
+@solution
+int bx = 140;
+int sx = RandInt(10, 310);
+int sy = 0;
+int score = 0;
+u8 buf[32];
+while (1) {
+    if (KeyDown(KEY_LEFT)) bx -= 4;
+    if (KeyDown(KEY_RIGHT)) bx += 4;
+    bx = Clamp(bx, 0, 280);
+    sy += 3;
+    int ok = sx > bx && sx < bx + 40;
+    if (sy > 220 && sy < 232 && ok) {
+        score++;
+        sy = 240;
+    }
+    if (sy >= 240) {
+        sy = 0;
+        sx = RandInt(10, 310);
+    }
+    Clear(BLACK);
+    Disc(sx, sy, 5, YELLOW);
+    Rect(bx, 225, 40, 8, LTBLUE);
+    StrPrint(buf, "Score %d", score);
+    Text(4, 4, buf, WHITE, 1);
+    int k = ScanKey();
+    if (k == KEY_ESC) Exit();
+    Frame();
+}
+@end
+
+@unit Going deeper
+
+@lesson Help is built in
+You don't have to remember every function. In any Ziggurat terminal:
+- `Help;` lists every built-in function.
+- `Help("Str");` shows every function whose name starts with Str, with its arguments.
+- `man clay` opens the whole Clay reference, and `man guide` the system guide.
+Your own programs can call Help too.
+@task
+Call Help from your program to print the help line for Circle.
+@start
+
+@end
+@contains Circle(x, y, r, color)
+@need Help
+@hint Help("Circle");
+@solution
+Help("Circle");
+@end
+
+@lesson Timing
+`Ticks()` counts the milliseconds since the computer started, so the difference between two readings is how much time passed. `Sleep(ms)` waits, and `Uptime()` gives the seconds since boot.
+@code
+int t0 = Ticks();
+Sleep(200);
+Print("%d ms\n", Ticks() - t0);
+@end
+Games use Ticks to time things like a countdown without stopping their loop.
+@task
+Measure how long `Sleep(300)` takes with Ticks, and print `ok` if it took at least 300 ms, or `too fast` if it didn't.
+@start
+
+@end
+@expect
+ok
+@end
+@need Ticks
+@need Sleep
+@hint int t0 = Ticks(); before the Sleep, then Ticks() - t0 after it.
+@solution
+int t0 = Ticks();
+Sleep(300);
+int took = Ticks() - t0;
+if (took >= 300) "ok\n";
+else "too fast\n";
+@end
+
+@lesson Under the hood: asm
+@xp 20
+Clay compiles to x86-64 machine code, and you can write some of that code yourself in an `asm { }` block. Inside it, name your global variables and Clay's built-in functions directly:
+@code
+int n = 20;
+asm {
+    mov rax, [n]
+    add rax, 22
+    mov [n], rax
+}
+Print("%d\n", n);   // 42
+@end
+`rax` is a register, one of the CPU's own variables, and `[n]` is the memory where n lives. Everything on Ziggurat runs in ring 0, so even hardware instructions work: be careful! Whole programs in assembly go in .asm files, like /Home/Code/hello.asm.
+@task
+Use an asm block to multiply x by 6 (load it into rax, use `imul rax, rax, 6`, and store it back), then print `42`.
+@start
+int x = 7;
+
+@end
+@expect
+42
+@end
+@need asm
+@need imul
+@hint mov rax, [x] loads x.
+@solution
+int x = 7;
+asm {
+    mov rax, [x]
+    imul rax, rax, 6
+    mov [x], rax
+}
+Print("%d\n", x);
+@end
+
+@lesson Final quiz
+@mode quiz
+@xp 15
+@question
+Which of these is NOT valid Clay?
+@choice
+Hello;   (calls Hello)
+"Hi\n";   (prints Hi)
+*int 2fast = 1;
+u8 *s = StrFmt("%d", 5);
+@end
+@why Names can't start with a digit, so 2fast isn't a valid name. The rest are all fine Clay. You've finished the course: go build something!

@@ -1,0 +1,187 @@
+ZIGGURAT GUIDE
+==============
+
+Ziggurat is a small 64-bit operating system you can read, change and play
+with. Everything runs in one address space, programs are compiled to real
+machine code the moment you run them, and the language you program it in
+(Clay) is also the language of the terminal.
+
+THE DESKTOP
+-----------
+  Top line        menu (click ZIGGURAT), desktop tabs 1-4, clock, CPU meter,
+                  memory, task count, and SAVD / DISK / LIVE for the disk
+  Second line     the windows on this desktop tab, [LEARN] [TERM] [WEB] [GAMES]
+  Bottom line     a ticker with tips and oracle words (turn it off in the BIOS)
+  Left side       icons: Terminal, Games, Demos, Editor, Files, Paint, Docs
+  Windows         drag the title to move, double-click it or click the square
+                  to maximize, drag the yellow bottom-right corner to resize,
+                  _ minimizes (click its tab to bring it back), X closes.
+                  Click any window to bring it to the front.
+                  Ctrl+Alt+M maximize / restore, Ctrl+Alt+N minimize
+
+DESKTOP TABS AND WINDOW TABS
+----------------------------
+  Alt+1..4        switch desktop tab (click the numbers in the top line too)
+  Alt+Shift+1..4  move the focused window to another desktop tab
+                  (or right-click a desktop tab number)
+  Ctrl+T          new tab in a terminal or the editor (or click + in the border)
+  Ctrl+Tab        next tab in this window (Ctrl+PgUp / Ctrl+PgDn too)
+  Ctrl+W          close the focused tab / window
+  Drag a window by its title onto another window's title to join them as
+  tabs. Right-click a tab to pull it back out into its own window.
+  "edit file" opens the file as a new tab of the editor if one is open.
+
+OTHER KEYS
+----------
+  Ctrl+Alt+T      new terminal          Ctrl+Alt+G   game menu
+  Ctrl+F1         the menu              Alt+Tab      switcher: hold Alt, Tab
+                                                     through the windows
+  PrtSc           screenshot to /Home/Screenshots (also Ctrl+Alt+P)
+  Alt+Shift       swap keyboard layout  Click the clock for a calendar
+  Alt+Enter       maximize / restore    Ctrl+C       stop the program
+
+KILN: LEARN CLAY
+----------------
+Click [LEARN], type learn in a terminal, or open Kiln in the Apps tab.
+Kiln is a course in Clay: 15 units and 88 lessons, from printing text to
+pointers, structs, graphics, games and inline assembly. Each lesson explains
+one idea with examples, then gives you a task. Write the code in the editor
+on the right and press F5: Kiln compiles and runs it, and checks the output,
+the functions you used, or the pixels you drew. Quizzes ask a question.
+  F5 run and check   F2 hint   F3 solution (half XP)   Ctrl+R start over
+  F6 next lesson     Shift+F6 previous      Esc back to the course map
+Lessons give XP and levels; doing at least one a day keeps your streak.
+Progress is saved in /Home/kiln.sav, and files your lessons write go into
+/Home/Kiln. The lessons themselves are in /Docs/Kiln.txt: you can add your
+own. "kiln test" runs every lesson's solution through the checker.
+
+KEYBOARD LAYOUTS
+----------------
+Click the layout code left of [LEARN] (it says US at first) to pick one:
+English (US and UK), Deutsch, Francais, Espanol, Italiano, Portugues,
+Svenska / Suomi, Norsk, Dansk, Schweiz, Dvorak and Colemak. Alt+Shift swaps
+between the last two you used. Right Alt is AltGr (@ { [ ] } and friends on
+European keyboards), and dead keys work: ^ then e gives e with a circumflex.
+In a terminal: kbd lists them, kbd de picks one. The choice is saved, and
+BIOS setup has it too. Letters CP437 has no room for (like the euro sign)
+are left out.
+
+PICTURES
+--------
+The IMAGES tab of the game menu shows the pictures in /Images and your
+screenshots, with thumbnails. Click one to open the viewer:
+  Left / Right    previous / next     F or Enter   full screen
+  click / wheel   next / previous     Esc          leave full screen, close
+In a terminal: PrintImg(cat_sleep.jpg); prints a picture right there, and
+view cat_sleep.jpg opens the viewer. Any common picture format works.
+
+LANTERN
+-------
+A survival horror game (Games tab, or run lantern). You wake by a dying fire
+in a forest. Find the three radio parts in the cabins and the station, fix
+the radio tower, and live until the rescue comes at dawn.
+  WASD move, Shift run, mouse aim, left click axe (chops wood too)
+  right click: focus the lantern beam - it burns them, but drinks fuel
+  Q lantern on/off  E use  F flare  R refuel  H eat  B salve
+  C craft (campfire, salve, flares)  M map  Esc pause  F3 fps
+Shades hunt at night and wait at the edge of your light: do not turn your
+back on them. Crawlers hide in buildings. Darkness wears down your mind.
+Lantern is a folder, /Games/Lantern: Lantern.cl includes the other files
+(art, state, engine, world, actors, render, ui) and loads art.png with
+ImgLoad. Art: Kenney Tiny Town and Tiny Dungeon (CC0). A game folder whose
+main file has the folder's name shows up in the menu like any other game.
+
+GAME MENU
+---------
+Click [GAMES] or the Games icon. Tabs: Games, Demos, Apps, Images, Home (1-5).
+Click an icon to play, right-click (or E) to open its source in the editor.
+Your own programs show up under HOME. Give them an icon with 16 comment lines
+of 16 characters each, starting with //@ (see man clay).
+
+BIOS
+----
+Press DEL or F2 on the boot screen for setup: fast boot, boot beep, ticker,
+clock format, what opens at startup, mouse speed and desktop color.
+Settings are kept in /Sys/Bios.cfg.
+
+THE TERMINAL
+------------
+Type a command, or any Clay code. Both work on the same line:
+
+  ls                      list this folder (ls /Games)
+  cd Games                change folder (cd .. goes up, cd alone goes /Home)
+  cat Hello.cl            print a file
+  edit Hello.cl           open a file in the editor
+  run snake               run a program (just "snake" works too)
+  mkdir, rm, cp, mv       manage files      touch name   empty file
+  ps, kill 4              list / stop tasks
+  mem, date, cls, term    memory, time, clear, new terminal
+  reboot, shutdown
+  man clay                the language reference
+  help                    all of this, short
+
+  1 + 2 * 3               Clay: expressions print their value
+  int x = 7; x * x        variables stay around until you close the terminal
+  Circle(100, 80, 40, YELLOW);   drawing opens a Graphics window
+
+Up/Down bring back earlier lines, Tab completes names, PgUp/PgDn and the
+mouse wheel scroll, Ctrl+L clears.
+
+THE EDITOR
+----------
+  Ctrl+S save         F5 save and run      Ctrl+Q close
+  Ctrl+Z / Ctrl+Y     undo / redo          Ctrl+F find, F3 next
+  Ctrl+C / X / V      copy / cut / paste (the whole line if nothing is selected)
+  Ctrl+A              select all           Ctrl+G go to line
+  Ctrl+D              duplicate line       Ctrl+/ comment lines
+  Tab / Shift+Tab     indent / unindent    Shift+arrows or mouse drag select
+If F5 finds a mistake, the status bar says what and the cursor jumps there.
+
+FOLDERS
+-------
+  /Home     your files. They are kept when Ziggurat is rebuilt.
+  /Sys      settings (Bios.cfg)
+  /Apps     Paint, Files, Clock, Piano, Calc, Notes
+  /Games    Dread, Racer, Swarm, Rocks, Glide, Merge, Crates,
+            Snake, Blocks, Pong, Breakout, Mines
+  /Demos    Music, Fire, Fireworks, Rain, Temple3D, Plasma, Mandel,
+            Stars, Life
+
+Sound plays through the AC'97 sound card (VirtualBox and QEMU both have
+one), so music and game sounds reach your speakers; the PC speaker beeps too.
+  /Docs     these guides
+/Apps, /Games, /Demos and /Docs are refreshed on every rebuild, so copy a
+program into /Home before changing it:   cp /Games/Snake.cl /Home
+If /Home/Startup.cl exists, the first terminal runs it at boot.
+
+MAKING A PROGRAM
+----------------
+  edit /Home/Ball.cl
+then type:
+
+  Window("Ball", 320, 200);
+  float x = 160, y = 100, vx = 2.5, vy = 1.5;
+  while (1) {
+      if (ScanKey() == KEY_ESC) Exit();
+      x += vx; y += vy;
+      if (x < 8 || x > 312) vx = -vx;
+      if (y < 8 || y > 192) vy = -vy;
+      Clear(BLACK);
+      Disc((int)x, (int)y, 8, ORANGE);
+      Frame();
+  }
+
+and press F5. Frame() shows the picture and waits for the next frame, so
+the loop runs 60 times a second. The programs in /Games are good to read.
+
+RUNNING FROM THE CD (ISO)
+-------------------------
+ziggurat.iso boots in VirtualBox, VMware or QEMU. With no hard disk it runs
+LIVE: everything works, but files only live in memory. Give the VM an empty
+IDE hard disk and Ziggurat keeps your files there from then on.
+
+WHEN THINGS BREAK
+-----------------
+A program that crashes (bad pointer, divide by zero, endless recursion) is
+stopped and the error is printed; the rest of the system keeps running.
+An endless loop can always be stopped with Ctrl+C or by closing its window.

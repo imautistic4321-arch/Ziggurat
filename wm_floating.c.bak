@@ -1,0 +1,1097 @@
+// wm.c - the window manager, TempleOS style: everything sits on an 8x8 text
+// grid, windows have double-line borders with their title (or their tabs)
+// set into the top border, the top two lines are packed with status, and a
+// ticker runs along the bottom. Four desktop tabs (workspaces) hold windows,
+// and windows can be grouped as tabs inside one frame.
+#include "kernel.h"
+
+#define MAX_WINS 64
+
+// CP437 box drawing in the BIOS font
+#define CH_TL 0xC9
+#define CH_TR 0xBB
+#define CH_BL 0xC8
+#define CH_BR 0xBC
+#define CH_H  0xCD
+#define CH_V  0xBA
+#define CH_BLOCK 0xDB
+#define CH_SHADE 0xB0
+#define CH_SQUARE 0xFE
+
+static Window *wins[MAX_WINS];      // z-order, last is on top
+static int nwins;
+static int next_win_id = 1;
+static u8 frame[SCR_W * SCR_H];
+static Canvas scr = { frame, SCR_W, SCR_H, 0, 0, SCR_W, SCR_H, false };
+static u8 desk_px[SCR_W * SCR_H];
+static Canvas desk = { desk_px, SCR_W, SCR_H, 0, 0, SCR_W, SCR_H, false };
+static volatile bool dirty = true;
+int g_cur_ws;
+
+static Window *drag_win, *size_win, *capture;
+static int drag_dx, drag_dy;
+static u64 last_title_click;
+static Window *last_title_win;
+static int cpu_pct;
+static u64 cpu_last_tsc, cpu_last_idle, cpu_last_tick;
+static int last_sec = -1;
+static int ticker_pos = -1;
+
+// launcher dropdown
+#define MENU_MAX 48
+typedef struct { char label[40]; char path[160]; int kind; } MenuItem;   // 0 header, 1 run, 2 builtin
+static MenuItem menu[MENU_MAX];
+static int menu_n;
+static bool menu_open;
+static int menu_x = 0, menu_y = 8, menu_w = 184, menu_hover = -1;
+
+// desktop icons
+typedef struct { const char *label; int icon; const char *action; } DeskIcon;
+static const DeskIcon desk_icons[] = {
+    { "Terminal", 0, "term" }, { "Games", 1, "games" }, { "Demos", 5, "demos" },
+    { "Editor", 2, "edit" }, { "Files", 3, "/Apps/Files.cl" }, { "Paint", 4, "/Apps/Paint.cl" },
+    { "Docs", 6, "docs" },
+};
+static u8 desk_icon_px[COUNT(desk_icons)][256];
+#define ICON_X 4
+#define ICON_Y (BAR_H + 6)
+#define ICON_STEP 44
+
+static const char *ticker_tips[] = {
+    "ZIGGURAT x64 :: everything runs in ring 0 :: the terminal compiles Clay to machine code as you type",
+    "Alt+1..4 switch desktop tabs, Alt+Shift+1..4 move a window there",
+    "Ctrl+T opens a new tab in a terminal or the editor, Ctrl+Tab cycles tabs, Ctrl+W closes one",
+    "drag a window by its title onto another window's title to tab them together, right-click a tab to pull it out",
+    "Ctrl+C stops whatever is running in the focused window",
+    "your files live in /Home and survive rebuilds",
+    "add a //@ icon to your own game and it shows up in the Games menu (see man clay)",
+    "Help; lists every built-in function, Help(\"Line\") explains one",
+    "press DEL while the BIOS screen is up to change settings",
+};
+static const char *oracle_words[] = {
+    "brick", "river", "spark", "lantern", "orbit", "copper", "stair", "signal", "garden", "ember",
+    "pixel", "harbor", "thunder", "mirror", "compass", "anchor", "comet", "forge", "tower", "echo",
+    "marble", "rune", "quartz", "falcon", "meadow", "cipher", "canyon", "glacier", "temple", "loom",
+    "kettle", "beacon", "prism", "violet", "silver", "monolith", "harp", "nectar", "basalt", "sable",
+};
+static char ticker_text[1024];
+static int ticker_len;
+
+void wm_dirty(void) { dirty = true; }
+
+static bool on_screen(Window *w) {
+    return w->ws == g_cur_ws && !w->tab_hidden && !(w->flags & WF_HIDDEN);
+}
+
+Window *win_focused(void) {
+    for (int i = nwins - 1; i >= 0; i--)
+        if (on_screen(wins[i])) return wins[i];
+    return NULL;
+}
+
+static int desk_top(void) { return BAR_H + FRAME; }
+static int desk_bottom(void) { return SCR_H - TICK_H - FRAME; }
+
+void wm_center(int *x, int *y, int w, int h) {
+    static int cascade;
+    int cx = (SCR_W - w) / 2 + (cascade % 5) * 16 - 32;
+    int cy = desk_top() + (desk_bottom() - desk_top() - h) / 2 + (cascade % 5) * 16 - 32;
+    cascade++;
+    *x = CLAMP(cx, FRAME + 64, MAX(FRAME, SCR_W - w - FRAME)) & ~7;
+    *y = CLAMP(cy, desk_top(), MAX(desk_top(), desk_bottom() - h)) & ~7;
+}
+
+static void clamp_pos(Window *w) {
+    w->x = CLAMP(w->x, 40 - w->w, SCR_W - 40);
+    w->y = CLAMP(w->y, desk_top(), SCR_H - TICK_H - 8);
+}
+
+// ------------------------------------------------------------------ groups
+
+static int members(Window *w, Window **out) {
+    if (!w->group) {
+        out[0] = w;
+        return 1;
+    }
+    int n = 0;
+    for (int i = 0; i < nwins; i++)
+        if (wins[i]->group == w->group) out[n++] = wins[i];
+    for (int i = 1; i < n; i++)
+        for (int j = i; j > 0 && out[j]->id < out[j - 1]->id; j--) {
+            Window *t = out[j];
+            out[j] = out[j - 1];
+            out[j - 1] = t;
+        }
+    return n;
+}
+
+static void raise_one(Window *w) {
+    int i = 0;
+    while (i < nwins && wins[i] != w) i++;
+    if (i == nwins) return;
+    for (; i < nwins - 1; i++) wins[i] = wins[i + 1];
+    wins[nwins - 1] = w;
+}
+
+static void activate_tab(Window *w) {
+    Window *m[MAX_WINS];
+    int n = members(w, m);
+    for (int i = 0; i < n; i++) {
+        m[i]->tab_hidden = m[i] != w;
+        raise_one(m[i]);
+    }
+    raise_one(w);
+    w->canvas.dirty = true;
+    if (w->term) w->term->dirty = true;
+    dirty = true;
+}
+
+void win_focus(Window *w) {
+    if (!w) return;
+    if (w->ws != g_cur_ws) g_cur_ws = w->ws;
+    w->flags &= ~WF_HIDDEN;
+    if (w->group) activate_tab(w);
+    else raise_one(w);
+    dirty = true;
+}
+
+void win_tab_join(Window *base, Window *w) {
+    if (!base || !w || base == w) return;
+    if (!base->group) base->group = base->id;
+    w->group = base->group;
+    w->ws = base->ws;
+    w->x = base->x;
+    w->y = base->y;
+    w->maximized = base->maximized;
+    w->rx = base->rx; w->ry = base->ry; w->rw = base->rw; w->rh = base->rh;
+    w->min_w = MIN(w->min_w, base->w);
+    w->min_h = MIN(w->min_h, base->h);
+    win_resize(w, base->w, base->h);
+    activate_tab(w);
+}
+
+static void tab_detach(Window *w) {
+    if (!w->group) return;
+    Window *m[MAX_WINS];
+    int n = members(w, m);
+    w->group = 0;
+    w->tab_hidden = false;
+    w->x += 24;
+    w->y += 24;
+    clamp_pos(w);
+    Window *rest[MAX_WINS];
+    int k = 0;
+    for (int i = 0; i < n; i++) if (m[i] != w) rest[k++] = m[i];
+    if (k == 1) rest[0]->group = 0;
+    if (k) {
+        bool any = false;
+        for (int i = 0; i < k; i++) if (!rest[i]->tab_hidden) any = true;
+        if (!any) rest[0]->tab_hidden = false;
+    }
+    raise_one(w);
+    dirty = true;
+}
+
+static void next_tab(Window *w, int dir) {
+    if (!w || !w->group) return;
+    Window *m[MAX_WINS];
+    int n = members(w, m);
+    for (int i = 0; i < n; i++)
+        if (m[i] == w) {
+            activate_tab(m[(i + dir + n) % n]);
+            return;
+        }
+}
+
+bool win_valid(Window *w) {
+    for (int i = 0; i < nwins; i++) if (wins[i] == w) return true;
+    return false;
+}
+
+Window *win_find_named(const char *task_name) {
+    for (int i = nwins - 1; i >= 0; i--) {
+        Window *w = wins[i];
+        if (w->ws == g_cur_ws && w->owner && !strcmp(w->owner->name, task_name)) return w;
+    }
+    return NULL;
+}
+
+// ------------------------------------------------------------------ windows
+
+Window *win_create(Task *owner, const char *title, int x, int y, int w, int h, int flags) {
+    if (nwins >= MAX_WINS) return NULL;
+    w = CLAMP(w, 16, SCR_W - 2 * FRAME);
+    h = CLAMP(h, 8, SCR_H - BAR_H - TICK_H - 2 * FRAME);
+    Window *win = kcalloc_sys(sizeof *win);
+    if (!win) return NULL;
+    if (!canvas_init(&win->canvas, w, h, true)) {
+        kfree(win);
+        return NULL;
+    }
+    win->id = next_win_id++;
+    strlcpy(win->title, title, sizeof win->title);
+    if (x < 0 || y < 0) wm_center(&x, &y, w, h);
+    win->x = x;
+    win->y = y;
+    win->w = w;
+    win->h = h;
+    win->flags = flags;
+    win->owner = owner;
+    win->min_w = 64;
+    win->min_h = 32;
+    win->ws = g_cur_ws;
+    if (owner && !owner->win) owner->win = win;
+    wins[nwins++] = win;
+    dirty = true;
+    return win;
+}
+
+void win_close(Window *w) {
+    if (!w) return;
+    int i = 0;
+    while (i < nwins && wins[i] != w) i++;
+    if (i == nwins) return;
+    if (w->group) {
+        Window *m[MAX_WINS];
+        int n = members(w, m), k = 0;
+        Window *rest[MAX_WINS];
+        for (int j = 0; j < n; j++) if (m[j] != w) rest[k++] = m[j];
+        if (k == 1) rest[0]->group = 0;
+        if (k && !w->tab_hidden) {
+            int at = 0;
+            for (int j = 0; j < n; j++) if (m[j] == w) at = j;
+            Window *nx = rest[at < k ? at : k - 1];
+            for (int j = 0; j < k; j++) rest[j]->tab_hidden = rest[j] != nx;
+            if (nx->term) nx->term->dirty = true;
+            nx->canvas.dirty = true;
+        }
+    }
+    for (; i < nwins - 1; i++) wins[i] = wins[i + 1];
+    nwins--;
+    if (drag_win == w) drag_win = NULL;
+    if (size_win == w) size_win = NULL;
+    if (capture == w) capture = NULL;
+    if (last_title_win == w) last_title_win = NULL;
+    if (w->owner && w->owner->win == w) w->owner->win = NULL;
+    if (w->owner && w->owner->gwin == w) w->owner->gwin = NULL;
+    if (w->term) term_free(w->term);
+    canvas_free(&w->canvas);
+    if (w->front.px) canvas_free(&w->front);
+    kfree(w);
+    dirty = true;
+}
+
+void win_resize(Window *w, int cw, int ch) {
+    cw = CLAMP(cw, w->min_w, SCR_W - 2 * FRAME);
+    ch = CLAMP(ch, w->min_h, SCR_H - BAR_H - TICK_H - 2 * FRAME);
+    if (cw == w->w && ch == w->h) return;
+    Canvas nc;
+    if (!canvas_init(&nc, cw, ch, true)) return;
+    Canvas old = w->canvas;
+    for (int y = 0; y < MIN(ch, old.h); y++) memcpy(nc.px + y * cw, old.px + y * old.w, MIN(cw, old.w));
+    w->canvas = nc;
+    canvas_free(&old);
+    if (w->front.px) {
+        canvas_free(&w->front);
+        canvas_init(&w->front, cw, ch, true);
+        memcpy(w->front.px, w->canvas.px, (usize)cw * ch);
+    }
+    w->w = cw;
+    w->h = ch;
+    if (w->term) term_resized(w->term);
+    Event e = { EV_RESIZE, 0, 0, (i16)cw, (i16)ch, 0 };
+    win_push(w, &e);
+    dirty = true;
+}
+
+static void group_resize(Window *w, int cw, int ch) {
+    Window *m[MAX_WINS];
+    int n = members(w, m);
+    for (int i = 0; i < n; i++) win_resize(m[i], cw, ch);
+}
+
+static void group_move(Window *w, int x, int y) {
+    Window *m[MAX_WINS];
+    int n = members(w, m);
+    for (int i = 0; i < n; i++) {
+        m[i]->x = x;
+        m[i]->y = y;
+    }
+    dirty = true;
+}
+
+void win_set_title(Window *w, const char *title) {
+    if (strcmp(w->title, title)) {
+        strlcpy(w->title, title, sizeof w->title);
+        dirty = true;
+    }
+}
+
+void win_push(Window *w, const Event *e) {
+    int n = (w->qh + 1) % WIN_QSIZE;
+    if (n == w->qt) return;
+    w->q[w->qh] = *e;
+    w->qh = n;
+    if (w->owner && w->owner->state == TS_SLEEP) w->owner->state = TS_READY;
+}
+
+bool win_poll(Window *w, Event *e) {
+    if (w->qt == w->qh) return false;
+    *e = w->q[w->qt];
+    w->qt = (w->qt + 1) % WIN_QSIZE;
+    return true;
+}
+
+void win_flip(Window *w) {
+    if (!w->front.px) {
+        if (!canvas_init(&w->front, w->w, w->h, true)) return;
+    }
+    if (w->front.w != w->w || w->front.h != w->h) return;
+    memcpy(w->front.px, w->canvas.px, (usize)w->w * w->h);
+    w->front.dirty = true;
+    w->flags |= WF_FLIPPED;
+}
+
+static void maximize(Window *w) {
+    if (!(w->flags & WF_RESIZABLE)) return;
+    Window *m[MAX_WINS];
+    int n = members(w, m);
+    bool to = !w->maximized;
+    for (int i = 0; i < n; i++) {
+        Window *k = m[i];
+        if (!to) {
+            k->maximized = false;
+            k->x = k->rx;
+            k->y = k->ry;
+            win_resize(k, k->rw, k->rh);
+        } else {
+            k->maximized = true;
+            k->rx = k->x;
+            k->ry = k->y;
+            k->rw = k->w;
+            k->rh = k->h;
+            k->x = FRAME;
+            k->y = desk_top();
+            win_resize(k, SCR_W - 2 * FRAME, desk_bottom() - desk_top());
+        }
+    }
+    dirty = true;
+}
+
+// ------------------------------------------------------------------ launcher dropdown
+
+static void menu_add(int kind, const char *label, const char *path) {
+    if (menu_n >= MENU_MAX) return;
+    MenuItem *m = &menu[menu_n++];
+    m->kind = kind;
+    strlcpy(m->label, label, sizeof m->label);
+    strlcpy(m->path, path ? path : "", sizeof m->path);
+}
+
+static void menu_add_dir(const char *dir, const char *header) {
+    FsNode *d = fs_lookup("/", dir);
+    if (!d || !d->dir) return;
+    bool any = false;
+    for (FsNode *c = d->child; c; c = c->next) {
+        if (c->dir || !str_ends_with(c->name, ".cl")) continue;
+        if (!any) menu_add(0, header, NULL);
+        any = true;
+        char label[40], path[160];
+        strlcpy(label, c->name, sizeof label);
+        label[strlen(label) - 3] = 0;
+        snprintf(path, sizeof path, "%s/%s", dir, c->name);
+        menu_add(1, label, path);
+    }
+}
+
+static void menu_build(void) {
+    menu_n = 0;
+    menu_add(0, "SYSTEM", NULL);
+    menu_add(2, "Terminal", "term");
+    menu_add(2, "Editor", "edit");
+    menu_add(2, "Game menu", "games");
+    menu_add_dir("/Apps", "APPS");
+    menu_add_dir("/Games", "GAMES");
+    menu_add_dir("/Demos", "DEMOS");
+    menu_add(0, "", NULL);
+    menu_add(2, "Restart", "reboot");
+    menu_add(2, "Shut down", "off");
+}
+
+static int menu_item_at(int mx, int my) {
+    if (mx < menu_x || mx >= menu_x + menu_w) return -1;
+    int i = (my - menu_y - 4) / 9;
+    if (my < menu_y + 4 || i < 0 || i >= menu_n) return -1;
+    return menu[i].kind ? i : -1;
+}
+
+static void run_action(const char *a) {
+    if (!strcmp(a, "term")) shell_open("/Home");
+    else if (!strcmp(a, "edit")) edit_open_new_window(NULL);
+    else if (!strcmp(a, "games")) games_open(0);
+    else if (!strcmp(a, "demos")) games_open(1);
+    else if (!strcmp(a, "docs")) edit_open_new_window("/Docs/Guide.txt");
+    else if (!strcmp(a, "reboot")) { if (g_fs_dirty) fs_sync(); reboot(); }
+    else if (!strcmp(a, "off")) { if (g_fs_dirty) fs_sync(); poweroff(); }
+    else if (a[0] == '/') run_program(a, NULL, NULL);
+}
+
+static void menu_activate(int i) {
+    menu_open = false;
+    dirty = true;
+    MenuItem *m = &menu[i];
+    if (m->kind == 1) run_program(m->path, NULL, NULL);
+    else run_action(m->path);
+}
+
+static void draw_menu(void) {
+    int h = menu_n * 9 + 8;
+    g_rect(&scr, menu_x, menu_y, menu_w, h, C_WHITE);
+    g_box(&scr, menu_x, menu_y, menu_w, h, C_BLUE);
+    g_box(&scr, menu_x + 2, menu_y + 2, menu_w - 4, h - 4, C_BLUE);
+    for (int i = 0; i < menu_n; i++) {
+        int y = menu_y + 4 + i * 9;
+        MenuItem *m = &menu[i];
+        if (m->kind == 0) {
+            if (m->label[0]) g_text(&scr, menu_x + 6, y + 1, m->label, C_RED, -1);
+            else g_hline(&scr, menu_x + 6, menu_x + menu_w - 7, y + 4, C_BLUE);
+            continue;
+        }
+        bool hot = i == menu_hover;
+        if (hot) g_rect(&scr, menu_x + 4, y, menu_w - 8, 9, C_BLUE);
+        g_char(&scr, menu_x + 8, y + 1, 0x10, hot ? C_YELLOW : C_LTBLUE, -1);
+        g_text(&scr, menu_x + 20, y + 1, m->label, hot ? C_WHITE : C_BLUE, -1);
+    }
+}
+
+// ------------------------------------------------------------------ drawing
+
+static const char *cursor_art[12] = {
+    "X       ",
+    "XX      ",
+    "X.X     ",
+    "X..X    ",
+    "X...X   ",
+    "X....X  ",
+    "X.....X ",
+    "X..XXXXX",
+    "X.X     ",
+    "XX      ",
+    "X       ",
+    "        ",
+};
+
+static void draw_cursor(int mx, int my) {
+    for (int r = 0; r < 12; r++)
+        for (int k = 0; k < 8; k++) {
+            char ch = cursor_art[r][k];
+            if (ch == 'X') g_pixel(&scr, mx + k, my + r, C_BLACK);
+            else if (ch == '.') g_pixel(&scr, mx + k, my + r, C_YELLOW);
+        }
+}
+
+static int desk_bg(void) {
+    static const int cols[4] = { C_WHITE, 23, 250, C_BLACK };
+    return cols[CLAMP(g_settings.desk_color, 0, 3)];
+}
+
+static void build_desktop(void) {
+    int bg = desk_bg();
+    bool dark = g_settings.desk_color == 1 || g_settings.desk_color == 3;
+    g_clear(&desk, bg);
+    int dot = dark ? 237 : 251;
+    if (g_settings.desk_color == 2) dot = 246;
+    for (int y = BAR_H; y < SCR_H; y += 8)
+        for (int x = 0; x < SCR_W; x += 8) g_pixel(&desk, x, y, dot);
+    g_logo(&desk, SCR_W - 16 * 4 - 12, SCR_H - TICK_H - 12 * 4 - 20, 4);
+    g_text(&desk, SCR_W - 9 * 8 - 12, SCR_H - TICK_H - 16, "ZIGGURAT", dark ? C_LTGRAY : C_BLUE, -1);
+    for (int i = 0; i < COUNT(desk_icons); i++) {
+        int x = ICON_X, y = ICON_Y + i * ICON_STEP;
+        g_icon(&desk, x + 12, y, desk_icon_px[i], 2);
+        const char *l = desk_icons[i].label;
+        int lw = (int)strlen(l) * 8;
+        int lx = MAX(0, x + 28 - lw / 2);
+        g_rect(&desk, lx - 1, y + 33, lw + 2, 9, dark ? C_BLACK : C_WHITE);
+        g_text(&desk, lx, y + 34, l, dark ? C_WHITE : C_BLUE, -1);
+    }
+}
+
+static int tab_hit_x0[MAX_WINS], tab_hit_x1[MAX_WINS];
+static Window *tab_hit_win[MAX_WINS], *tab_hit_owner[MAX_WINS];
+static int ntabhits;
+
+static void border_chars(int ox, int oy, int ow, int oh, int col) {
+    int bg = C_WHITE;
+    for (int x = ox + 8; x < ox + ow - 8; x += 8) {
+        g_char(&scr, x, oy, CH_H, col, bg);
+        g_char(&scr, x, oy + oh - 8, CH_H, col, bg);
+    }
+    for (int y = oy + 8; y < oy + oh - 8; y += 8) {
+        g_char(&scr, ox, y, CH_V, col, bg);
+        g_char(&scr, ox + ow - 8, y, CH_V, col, bg);
+    }
+    g_char(&scr, ox, oy, CH_TL, col, bg);
+    g_char(&scr, ox + ow - 8, oy, CH_TR, col, bg);
+    g_char(&scr, ox, oy + oh - 8, CH_BL, col, bg);
+    g_char(&scr, ox + ow - 8, oy + oh - 8, CH_BR, col, bg);
+}
+
+static bool takes_tabs(Window *w) { return (w->flags & WF_TERMINAL) || w->tab_name[0]; }
+
+static void draw_window(Window *w, bool focused) {
+    int ox = w->x - FRAME, oy = w->y - FRAME, ow = w->w + 2 * FRAME, oh = w->h + 2 * FRAME;
+    int col = focused ? C_BLUE : C_DKGRAY;
+    g_rect(&scr, ox, oy, ow, oh, C_WHITE);
+    border_chars(ox, oy, ow, oh, col);
+    // tabs (or the title) in the top border
+    Window *m[MAX_WINS];
+    int n = members(w, m);
+    int x = ox + 16;
+    int right = ox + ow - 40;
+    for (int i = 0; i < n && x < right; i++) {
+        Window *t = m[i];
+        char label[24];
+        const char *src = t->tab_name[0] ? t->tab_name : t->title;
+        snprintf(label, sizeof label, " %.18s ", src);
+        int lw = (int)strlen(label) * 8;
+        if (x + lw > right) lw = (right - x) & ~7;
+        bool sel = !t->tab_hidden;
+        int fg = sel ? C_WHITE : col, bg = sel ? col : C_WHITE;
+        g_textn(&scr, x, oy, label, lw / 8, fg, bg);
+        if (ntabhits < MAX_WINS) {
+            tab_hit_x0[ntabhits] = x;
+            tab_hit_x1[ntabhits] = x + lw;
+            tab_hit_win[ntabhits] = t;
+            tab_hit_owner[ntabhits] = w;
+            ntabhits++;
+        }
+        x += lw + 8;
+    }
+    if (takes_tabs(w) && x + 8 <= right) g_char(&scr, x, oy, '+', focused ? C_GREEN : C_DKGRAY, C_WHITE);
+    if (w->flags & WF_RESIZABLE) g_char(&scr, ox + ow - 32, oy, CH_SQUARE, col, C_WHITE);
+    g_char(&scr, ox + ow - 16, oy, 'X', C_WHITE, focused ? C_RED : C_DKGRAY);
+    Canvas *src = (w->flags & WF_FLIPPED) && w->front.px ? &w->front : &w->canvas;
+    canvas_clip(&scr, w->x, w->y, w->w, w->h);
+    g_blit(&scr, w->x, w->y, src);
+    canvas_unclip(&scr);
+    // a scroll thumb in the right border of terminals
+    if (w->term) {
+        Term *t = w->term;
+        int span = w->h - 16;
+        if (t->nlines > t->rows && span > 8) {
+            int maxs = t->nlines - t->rows;
+            int pos = (maxs - t->scroll) * (span - 8) / maxs;
+            g_char(&scr, ox + ow - 8, w->y, 0x1E, col, C_WHITE);
+            g_char(&scr, ox + ow - 8, w->y + w->h - 8, 0x1F, col, C_WHITE);
+            g_char(&scr, ox + ow - 8, w->y + 8 + pos, CH_BLOCK, col, C_WHITE);
+        }
+    }
+    if (focused && w->flags & WF_RESIZABLE) {
+        char sz[16];
+        snprintf(sz, sizeof sz, "%dx%d", w->w, w->h);
+        int sx = ox + ow - 16 - (int)strlen(sz) * 8;
+        if (sx > ox + 16) g_text(&scr, sx, oy + oh - 8, sz, C_DKGRAY, C_WHITE);
+    }
+    src->dirty = false;
+    w->canvas.dirty = false;
+}
+
+static int ws_x[NUM_WS];
+static int bar2_x[MAX_WINS], bar2_w[MAX_WINS];
+static Window *bar2_win[MAX_WINS];
+static int nbar2;
+static int btn_games_x, btn_term_x;
+
+static int put(int x, int y, const char *s, int fg, int bg) {
+    return g_text(&scr, x, y, s, fg, bg);
+}
+
+static void draw_bars(void) {
+    DateTime dt;
+    rtc_now(&dt);
+    last_sec = dt.sec;
+    // ---- line 0: menu, desktop tabs, clock, CPU, memory
+    g_rect(&scr, 0, 0, SCR_W, 8, C_BLUE);
+    int x = 0;
+    x = put(x, 0, "\xF0", C_YELLOW, menu_open ? C_RED : C_BLUE);
+    x = put(x, 0, "ZIGGURAT", C_YELLOW, C_BLUE);
+    x = put(x, 0, "\xB3", C_LTBLUE, C_BLUE);
+    for (int i = 0; i < NUM_WS; i++) {
+        int count = 0;
+        for (int k = 0; k < nwins; k++) if (wins[k]->ws == i && !wins[k]->tab_hidden) count++;
+        ws_x[i] = x;
+        bool cur = i == g_cur_ws;
+        g_rect(&scr, x, 0, 32, 8, cur ? C_YELLOW : C_BLUE);
+        g_char(&scr, x + 2, 0, '1' + i, cur ? C_RED : C_WHITE, -1);
+        // one pip per window on that desktop tab
+        for (int k = 0; k < MIN(count, 4); k++) g_rect(&scr, x + 12 + k * 4, 3, 3, 3, cur ? C_BLUE : C_LTGREEN);
+        g_char(&scr, x + 26, 0, 0xB3, C_LTBLUE, -1);
+        x += 32;
+    }
+    x = put(x, 0, "\xB3", C_LTBLUE, C_BLUE);
+    static const char *wd[7] = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" };
+    static const char *mon[12] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
+    static const int tt[12] = { 0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4 };
+    int yy = dt.year - (dt.month < 3);
+    int dow = (yy + yy / 4 - yy / 100 + yy / 400 + tt[(dt.month - 1) % 12] + dt.day) % 7;
+    char s[48];
+    int hour = dt.hour;
+    if (g_settings.clock24) snprintf(s, sizeof s, "%02d:%02d:%02d", hour, dt.min, dt.sec);
+    else snprintf(s, sizeof s, "%2d:%02d:%02d%c", hour % 12 ? hour % 12 : 12, dt.min, dt.sec, hour < 12 ? 'a' : 'p');
+    x = put(x, 0, s, C_WHITE, C_BLUE);
+    snprintf(s, sizeof s, " %s %d %s", wd[dow], dt.day, mon[(dt.month - 1) % 12]);
+    x = put(x, 0, s, C_LTCYAN, C_BLUE);
+    x = put(x, 0, "\xB3", C_LTBLUE, C_BLUE);
+    x = put(x, 0, "CPU", C_WHITE, C_BLUE);
+    for (int i = 0; i < 6; i++) {
+        bool on = cpu_pct > i * 100 / 6;
+        g_char(&scr, x, 0, on ? CH_BLOCK : CH_SHADE, on ? (cpu_pct > 70 ? C_LTRED : C_LTGREEN) : C_LTBLUE, C_BLUE);
+        x += 8;
+    }
+    snprintf(s, sizeof s, "%3d%%", cpu_pct);
+    x = put(x, 0, s, C_WHITE, C_BLUE);
+    x = put(x, 0, "\xB3", C_LTBLUE, C_BLUE);
+    u64 total, used, blocks;
+    heap_stats(&total, &used, &blocks);
+    snprintf(s, sizeof s, "M%lluK", used >> 10);
+    x = put(x, 0, s, C_WHITE, C_BLUE);
+    snprintf(s, sizeof s, " T%d", task_count());
+    put(x, 0, s, C_LTCYAN, C_BLUE);
+    if (g_fs_live) put(SCR_W - 32, 0, "LIVE", C_YELLOW, C_RED);
+    else if (g_fs_dirty) put(SCR_W - 32, 0, "DISK", C_BLUE, C_YELLOW);
+    else put(SCR_W - 32, 0, "SAVD", C_LTGREEN, C_BLUE);
+    // ---- line 1: windows on this desktop tab, and buttons
+    g_rect(&scr, 0, 8, SCR_W, 8, C_CYAN);
+    Window *sorted[MAX_WINS];
+    int n = 0;
+    for (int i = 0; i < nwins; i++)
+        if (wins[i]->ws == g_cur_ws) sorted[n++] = wins[i];
+    for (int i = 1; i < n; i++)
+        for (int j = i; j > 0 && sorted[j]->id < sorted[j - 1]->id; j--) {
+            Window *t = sorted[j];
+            sorted[j] = sorted[j - 1];
+            sorted[j - 1] = t;
+        }
+    Window *f = win_focused();
+    btn_games_x = SCR_W - 8 * 7;
+    btn_term_x = btn_games_x - 8 * 6;
+    x = 0;
+    nbar2 = 0;
+    for (int i = 0; i < n; i++) {
+        Window *w = sorted[i];
+        char t[24];
+        snprintf(t, sizeof t, "%c%.12s ", w->tab_hidden ? 0xFA : 0x07, w->tab_name[0] ? w->tab_name : w->title);
+        int tw = (int)strlen(t) * 8;
+        if (x + tw > btn_term_x - 8) break;
+        bool foc = w == f;
+        put(x, 8, t, foc ? C_YELLOW : (w->tab_hidden ? C_LTCYAN : C_WHITE), foc ? C_BLUE : C_CYAN);
+        bar2_x[nbar2] = x;
+        bar2_w[nbar2] = tw;
+        bar2_win[nbar2++] = w;
+        x += tw;
+    }
+    if (!n) put(0, 8, " empty desktop tab - click an icon", C_LTCYAN, C_CYAN);
+    put(btn_term_x, 8, "[TERM]", C_WHITE, C_GREEN);
+    put(btn_games_x, 8, "[GAMES]", C_BLACK, C_YELLOW);
+}
+
+static void build_ticker(void) {
+    u64 r = k_rand();
+    char words[160] = "";
+    for (int i = 0; i < 6; i++) {
+        strlcat(words, oracle_words[(r >> (i * 6)) % COUNT(oracle_words)], sizeof words);
+        strlcat(words, " ", sizeof words);
+    }
+    snprintf(ticker_text, sizeof ticker_text,
+             "  \x04 %s  \x04 ORACLE: %s \x04 %s  \x04 up %llus \x04 %s ",
+             ticker_tips[(r >> 40) % COUNT(ticker_tips)], words,
+             ticker_tips[(r >> 48) % COUNT(ticker_tips)], g_ticks / 1000,
+             g_fs_live ? "LIVE CD: files stay in memory only" : "files are saved to disk");
+    ticker_len = (int)strlen(ticker_text);
+}
+
+static void draw_ticker(void) {
+    int y = SCR_H - TICK_H;
+    g_rect(&scr, 0, y, SCR_W, TICK_H, C_BLACK);
+    if (!g_settings.ticker) {
+        put(0, y, " ticker off (BIOS setup)", C_DKGRAY, C_BLACK);
+        return;
+    }
+    if (!ticker_len) build_ticker();
+    int total = ticker_len * 8 + SCR_W;
+    static int last_wrap;
+    int wrap = ticker_pos / total;
+    if (wrap != last_wrap) {
+        last_wrap = wrap;
+        build_ticker();
+        total = ticker_len * 8 + SCR_W;
+    }
+    int off = ticker_pos % total;
+    for (int i = 0; i < ticker_len; i++) {
+        int cx = SCR_W - off + i * 8;
+        if (cx >= SCR_W) break;
+        if (cx < -8) continue;
+        char c = ticker_text[i];
+        int col = c == '\x04' ? C_LTRED : (i % 50 < 25 ? C_LTGREEN : C_YELLOW);
+        g_char(&scr, cx, y, (u8)c, col, -1);
+    }
+}
+
+static void compose(void) {
+    ntabhits = 0;
+    memcpy(frame, desk_px, sizeof frame);
+    Window *f = win_focused();
+    for (int i = 0; i < nwins; i++) {
+        if (!on_screen(wins[i])) continue;
+        draw_window(wins[i], wins[i] == f);
+    }
+    draw_bars();
+    draw_ticker();
+    if (menu_open) draw_menu();
+    draw_cursor(g_mouse_x, g_mouse_y);
+    gfx_present(frame);
+}
+
+static bool needs_redraw(void) {
+    if (dirty) return true;
+    for (int i = 0; i < nwins; i++) {
+        Window *w = wins[i];
+        if (!on_screen(w)) continue;
+        if (w->flags & WF_FLIPPED ? w->front.dirty : w->canvas.dirty) return true;
+    }
+    return false;
+}
+
+// ------------------------------------------------------------------ input routing
+
+// part: 1 title, 2 close, 3 grip, 4 client, 5 tab, 6 maximize, 7 new tab, 0 border
+static Window *window_at(int x, int y, int *part, Window **tab) {
+    *tab = NULL;
+    for (int i = nwins - 1; i >= 0; i--) {
+        Window *w = wins[i];
+        if (!on_screen(w)) continue;
+        int ox = w->x - FRAME, oy = w->y - FRAME, ow = w->w + 2 * FRAME, oh = w->h + 2 * FRAME;
+        if (x < ox || x >= ox + ow || y < oy || y >= oy + oh) continue;
+        if (y < w->y) {
+            *part = 1;
+            if (x >= ox + ow - 16 && x < ox + ow - 8) *part = 2;
+            else if ((w->flags & WF_RESIZABLE) && x >= ox + ow - 32 && x < ox + ow - 24) *part = 6;
+            else {
+                int last = 0;
+                for (int k = 0; k < ntabhits; k++)
+                    if (tab_hit_owner[k] == w) {
+                        if (x >= tab_hit_x0[k] && x < tab_hit_x1[k]) {
+                            *part = 5;
+                            *tab = tab_hit_win[k];
+                        }
+                        last = tab_hit_x1[k];
+                    }
+                if (*part == 1 && takes_tabs(w) && last && x >= last + 8 && x < last + 16) *part = 7;
+            }
+        } else if ((w->flags & WF_RESIZABLE) && !w->maximized && x >= w->x + w->w && y >= w->y + w->h) {
+            *part = 3;
+        } else if (x >= w->x && x < w->x + w->w && y >= w->y && y < w->y + w->h) {
+            *part = 4;
+        } else {
+            *part = 0;
+        }
+        return w;
+    }
+    *part = -1;
+    return NULL;
+}
+
+static void to_client(Window *w, Event *e) {
+    e->x -= w->x;
+    e->y -= w->y;
+}
+
+static void request_close(Window *w) {
+    if (w->flags & WF_CLOSE_EV) {
+        Event e = { EV_CLOSE, 0, 0, 0, 0, 0 };
+        win_push(w, &e);
+    } else if (w->owner) {
+        task_kill(w->owner->id);
+    }
+}
+
+static void new_tab(Window *w) {
+    Event e = { EV_KEY, MOD_CTRL, 't', 0, 0, 0 };
+    win_push(w, &e);
+}
+
+static void focus_next(void) {
+    for (int i = 0; i < nwins; i++)
+        if (on_screen(wins[i]) && wins[i] != win_focused()) {
+            win_focus(wins[i]);
+            return;
+        }
+}
+
+static void switch_ws(int n) {
+    if (n < 0 || n >= NUM_WS) return;
+    g_cur_ws = n;
+    menu_open = false;
+    dirty = true;
+}
+
+static void move_to_ws(Window *w, int n) {
+    if (!w || n < 0 || n >= NUM_WS) return;
+    Window *m[MAX_WINS];
+    int k = members(w, m);
+    for (int i = 0; i < k; i++) m[i]->ws = n;
+    dirty = true;
+}
+
+static int icon_at(int mx, int my) {
+    for (int i = 0; i < COUNT(desk_icons); i++) {
+        int x = ICON_X, y = ICON_Y + i * ICON_STEP;
+        if (mx >= x && mx < x + 48 && my >= y && my < y + 42) return i;
+    }
+    return -1;
+}
+
+static void handle_mouse(Event *e) {
+    int mx = e->x, my = e->y;
+    if (e->type == EV_MMOVE) {
+        dirty = true;
+        if (drag_win) {
+            Window tmp = *drag_win;
+            tmp.x = (mx - drag_dx + 4) & ~7;
+            tmp.y = (my - drag_dy + 4) & ~7;
+            clamp_pos(&tmp);
+            group_move(drag_win, tmp.x, tmp.y);
+            return;
+        }
+        if (size_win) {
+            group_resize(size_win, ((mx - size_win->x) + 4) & ~7, ((my - size_win->y) + 4) & ~7);
+            return;
+        }
+        if (menu_open) {
+            menu_hover = menu_item_at(mx, my);
+            return;
+        }
+        Window *f = win_focused();
+        Window *t = capture ? capture : f;
+        if (t && (capture || (mx >= t->x && my >= t->y && mx < t->x + t->w && my < t->y + t->h))) {
+            Event c = *e;
+            to_client(t, &c);
+            win_push(t, &c);
+        }
+        return;
+    }
+    if (e->type == EV_WHEEL) {
+        int part;
+        Window *tab;
+        Window *w = window_at(mx, my, &part, &tab);
+        if (w) {
+            Event c = *e;
+            to_client(w, &c);
+            win_push(w, &c);
+        }
+        return;
+    }
+    if (e->type == EV_MUP) {
+        if (drag_win) {
+            // dropped on another window's title: become one of its tabs
+            Window *dw = drag_win;
+            drag_win = NULL;
+            int part;
+            Window *tab;
+            Window *m[MAX_WINS];
+            int n = members(dw, m);
+            for (int i = 0; i < n; i++) m[i]->flags |= WF_HIDDEN;
+            Window *target = window_at(mx, my, &part, &tab);
+            for (int i = 0; i < n; i++) m[i]->flags &= ~WF_HIDDEN;
+            if (target && (part == 1 || part == 5)) {
+                if (dw->group) tab_detach(dw);
+                win_tab_join(target, dw);
+            }
+            return;
+        }
+        if (size_win) {
+            size_win = NULL;
+            return;
+        }
+        if (capture) {
+            Event c = *e;
+            to_client(capture, &c);
+            win_push(capture, &c);
+            if (!g_mouse_btn) capture = NULL;
+        }
+        return;
+    }
+    // EV_MDOWN
+    if (menu_open) {
+        int i = menu_item_at(mx, my);
+        if (i >= 0) menu_activate(i);
+        else menu_open = false;
+        dirty = true;
+        return;
+    }
+    if (my < 8) {
+        if (mx < 9 * 8) {
+            menu_build();
+            menu_open = true;
+            menu_hover = -1;
+        }
+        for (int i = 0; i < NUM_WS; i++)
+            if (mx >= ws_x[i] && mx < ws_x[i] + 32) {
+                if (e->key == 2) move_to_ws(win_focused(), i);
+                else switch_ws(i);
+            }
+        dirty = true;
+        return;
+    }
+    if (my < BAR_H) {
+        if (mx >= btn_games_x) games_open(0);
+        else if (mx >= btn_term_x && mx < btn_term_x + 48) shell_open("/Home");
+        else
+            for (int i = 0; i < nbar2; i++)
+                if (mx >= bar2_x[i] && mx < bar2_x[i] + bar2_w[i]) win_focus(bar2_win[i]);
+        dirty = true;
+        return;
+    }
+    int part;
+    Window *tab;
+    Window *w = window_at(mx, my, &part, &tab);
+    if (!w) {
+        int ic = icon_at(mx, my);
+        if (ic >= 0 && e->key == 1) run_action(desk_icons[ic].action);
+        return;
+    }
+    if (part == 5 && tab) {
+        if (e->key == 2) { tab_detach(tab); return; }
+        win_focus(tab);
+        if (e->key != 1) return;
+        w = tab;
+        part = 1;
+    } else if (win_focused() != w) {
+        win_focus(w);
+    }
+    if (e->key != 1) {
+        if (part == 4) {
+            Event c = *e;
+            to_client(w, &c);
+            win_push(w, &c);
+            capture = w;
+        }
+        return;
+    }
+    switch (part) {
+    case 1:
+        if (last_title_win == w && g_ticks - last_title_click < 400) {
+            maximize(w);
+            last_title_win = NULL;
+            return;
+        }
+        last_title_win = w;
+        last_title_click = g_ticks;
+        if (!w->maximized) {
+            drag_win = w;
+            drag_dx = mx - w->x;
+            drag_dy = my - w->y;
+        }
+        break;
+    case 2: request_close(w); break;
+    case 3: size_win = w; break;
+    case 6: maximize(w); break;
+    case 7: new_tab(w); break;
+    case 4: {
+        Event c = *e;
+        to_client(w, &c);
+        win_push(w, &c);
+        capture = w;
+        break;
+    }
+    }
+}
+
+static void handle_key(Event *e) {
+    if (e->type == EV_KEY) {
+        bool alt = e->mods & MOD_ALT, ctrl = e->mods & MOD_CTRL, shift = e->mods & MOD_SHIFT;
+        if (alt && e->key >= '1' && e->key <= '0' + NUM_WS) {
+            if (shift) move_to_ws(win_focused(), e->key - '1');
+            else switch_ws(e->key - '1');
+            return;
+        }
+        if (e->key == KEY_TAB && alt) { focus_next(); return; }
+        if (e->key == KEY_TAB && ctrl) { next_tab(win_focused(), shift ? -1 : 1); return; }
+        if (ctrl && (e->key == KEY_PGUP || e->key == KEY_PGDN)) { next_tab(win_focused(), e->key == KEY_PGDN ? 1 : -1); return; }
+        if (ctrl && (e->key == 'w' || e->key == 'W') && win_focused()) { request_close(win_focused()); return; }
+        if (e->key == KEY_F1 && ctrl) { menu_build(); menu_open = !menu_open; dirty = true; return; }
+        if (e->key == 'g' && ctrl && alt) { games_open(0); return; }
+        if (e->key == 't' && ctrl && alt) { shell_open("/Home"); return; }
+        if (e->key == KEY_ENTER && alt) {
+            Window *f = win_focused();
+            if (f) maximize(f);
+            return;
+        }
+        if (menu_open && e->key == KEY_ESC) { menu_open = false; dirty = true; return; }
+    }
+    Window *f = win_focused();
+    if (!f) return;
+    if (e->type == EV_KEY && (e->key == 'c' || e->key == 'C') && (e->mods & MOD_CTRL) && f->owner)
+        f->owner->brk = true;
+    win_push(f, e);
+}
+
+void wm_init(void) {
+    for (int i = 0; i < COUNT(desk_icons); i++) icon_from_art(sys_icons[desk_icons[i].icon], desk_icon_px[i]);
+    build_desktop();
+}
+
+static void update_cpu(void) {
+    if (g_ticks - cpu_last_tick < 500) return;
+    u64 now = rdtsc(), idle = g_idle_tsc;
+    if (cpu_last_tsc) {
+        u64 dt = now - cpu_last_tsc, di = idle - cpu_last_idle;
+        int p = dt ? 100 - (int)(di * 100 / dt) : 0;
+        p = CLAMP(p, 0, 100);
+        if (p != cpu_pct) dirty = true;
+        cpu_pct = p;
+    }
+    cpu_last_tsc = now;
+    cpu_last_idle = idle;
+    cpu_last_tick = g_ticks;
+}
+
+void wm_main(void) {
+    u64 next = g_ticks;
+    int last_desk = -1;
+    for (;;) {
+        Event e;
+        while (input_poll(&e)) {
+            if (e.type == EV_KEY || e.type == EV_KEYUP) handle_key(&e);
+            else handle_mouse(&e);
+        }
+        fs_maybe_sync();
+        update_cpu();
+        if (g_settings.desk_color != last_desk) {
+            last_desk = g_settings.desk_color;
+            build_desktop();
+            dirty = true;
+        }
+        static u64 last_check;
+        if (g_ticks - last_check > 200) {
+            last_check = g_ticks;
+            DateTime dt;
+            rtc_now(&dt);
+            if (dt.sec != last_sec) dirty = true;
+        }
+        int tp = (int)(g_ticks / 28);
+        if (g_settings.ticker && tp != ticker_pos) {
+            ticker_pos = tp;
+            dirty = true;
+        }
+        for (int i = 0; i < nwins; i++)
+            if (wins[i]->term && wins[i]->term->dirty && !wins[i]->tab_hidden) term_render(wins[i]->term);
+        if (needs_redraw()) {
+            dirty = false;
+            compose();
+        }
+        next += 16;
+        if (next < g_ticks) next = g_ticks;
+        task_sleep(next > g_ticks ? next - g_ticks : 0);
+    }
+}

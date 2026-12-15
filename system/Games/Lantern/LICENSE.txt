@@ -1,0 +1,10 @@
+Lantern - the art
+
+The tiles, characters and items come from two packs by Kenney (www.kenney.nl):
+Tiny Town (1.1) and Tiny Dungeon. Both are released under Creative Commons Zero
+(CC0, http://creativecommons.org/publicdomain/zero/1.0/): free to use, change
+and share, in any project. Thank you, Kenney.
+
+The water, campfire, radio tower and the HUD icons were drawn for Lantern in the
+same colors. tools/lantern_art.py builds art.png and art.cl from the packs in
+assets/kenney/.
